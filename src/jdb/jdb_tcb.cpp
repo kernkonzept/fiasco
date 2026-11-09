@@ -679,7 +679,7 @@ whole_screen:
     }
 
   time_str.reset();
-  Jdb::write_ll_ns(&time_str, t->consumed_time() * 1000, false);
+  Jdb::write_ll_ns(&time_str, t->consumed_time_jdb() * 1000, false);
   printf("\ncpu time: %-13s", time_str.c_str());
 
   printf("         timeslice: %llu us\n"
@@ -1041,7 +1041,7 @@ Jdb_tcb::show_kobject_short(String_buffer *buf, Kobject_common *o, bool) overrid
     buf->printf(":%u", cxx::int_value<Cpu_number>(t->get_current_cpu()));
 
   String_buf<12> time_str;
-  Jdb::write_ll_ns(&time_str, t->consumed_time() * 1000, false);
+  Jdb::write_ll_ns(&time_str, t->consumed_time_jdb() * 1000, false);
 
   if (t->space() == Kernel_task::kernel_task())
     buf->printf(" R=%ld rdy%s", t->ref_cnt(),

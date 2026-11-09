@@ -2537,6 +2537,17 @@ Context::rcu_unblock(Rcu_item *i)
 }
 
 // ------------------------------------------------------------------------
+IMPLEMENTATION [jdb && (!fine_grained_cputime || !sync_clock)]:
+
+/**
+ * Return consumed CPU time for the kernel debugger, see consumed_time().
+ */
+PUBLIC inline
+Cpu_time
+Context::consumed_time_jdb()
+{ return consumed_time(); }
+
+// ------------------------------------------------------------------------
 IMPLEMENTATION [!fine_grained_cputime || !sync_clock]:
 
 /**
@@ -2583,6 +2594,48 @@ Context::start_consumed_time()
 {}
 
 // ------------------------------------------------------------------------
+IMPLEMENTATION [jdb && fine_grained_cputime && sync_clock]:
+
+/**
+ * Return consumed CPU time for the kernel debugger.
+ *
+ * Unlike consumed_time() it never waits for the CPU the context runs on,
+ * which the debugger may have stopped in the middle of an update.
+ */
+PUBLIC inline NEEDS ["cpu.h", Context::consumed_cycles,
+                     Context::read_encoded_consumed_time_jdb]
+Cpu_time
+Context::consumed_time_jdb()
+{
+  return _clock.cpu(home_cpu())
+    .us(consumed_cycles(read_encoded_consumed_time_jdb()));
+}
+
+// ------------------------------------------------------------------------
+IMPLEMENTATION [jdb && fine_grained_cputime && sync_clock && 64bit]:
+
+/**
+ * Do the same as any reader.
+ */
+PRIVATE inline
+Unsigned64
+Context::read_encoded_consumed_time_jdb() const
+{ return read_encoded_consumed_time(); }
+
+// ------------------------------------------------------------------------
+IMPLEMENTATION [jdb && fine_grained_cputime && sync_clock && 32bit]:
+
+/**
+ * Read the encoded consumed time without a Seq_lock. For 32-bit, the halves
+ * may be from different updates when the debugger stopped the writer in
+ * between.
+ */
+PRIVATE inline
+Unsigned64
+Context::read_encoded_consumed_time_jdb() const
+{ return read_encoded_consumed_time(); }
+
+// ------------------------------------------------------------------------
 IMPLEMENTATION [fine_grained_cputime && sync_clock]:
 
 /**
@@ -2605,12 +2658,24 @@ Context::update_consumed_time()
 // on its CPU at the same timeas being read. A later call then reads the lower
 // stored value. _reported_consumed_time keeps the returned value from
 // decreasing.
-IMPLEMENT inline NEEDS ["cpu.h", Context::consumed_cycles]
+IMPLEMENT inline NEEDS ["cpu.h", Context::consumed_cycles,
+                        Context::read_encoded_consumed_time]
 Cpu_time
 Context::consumed_time()
 {
-  return _clock.cpu(home_cpu())
-    .us(_reported_consumed_time.update(consumed_cycles()));
+  Clock::Time c;
+
+  do
+    {
+      c = consumed_cycles(read_encoded_consumed_time());
+
+      // If c == ~0, the counter value was older than the start of the current
+      // run. The repeated read fails again only if the context starts another
+      // run in between.
+    }
+  while (c == ~Clock::Time{0});
+
+  return _clock.cpu(home_cpu()).us(_reported_consumed_time.update(c));
 }
 
 /**
@@ -2660,34 +2725,24 @@ Context::stop_running(Clock::Time now)
 }
 
 /**
- * Return the consumed clock cycles including the current run.
+ * Return the consumed clock cycles including the current run, based on the
+ * provided encoded consumed time.
  *
  * Can be called on any CPU.
  */
-PRIVATE inline NEEDS [Context::read_encoded_consumed_time]
+PRIVATE inline
 Clock::Time
-Context::consumed_cycles() const
+Context::consumed_cycles(Unsigned64 w) const
 {
-  Unsigned64 w, consumed;
-  do
-    {
-      w = read_encoded_consumed_time();
-      if (!(w & 1))
-        return w >> 1;
+  if (!(w & 1))
+    return w >> 1;
 
-      // The counter can be read before w. If the context started its run after
-      // that, the sum can be negative. The arithmetic shift extends the sign of
-      // the stored difference to bit 63.
-      consumed = static_cast<Unsigned64>(static_cast<Signed64>(w) >> 1)
-                 + _clock.current().read_counter();
-
-      // If consumed >> 63, the clock value we read  is less than the start time
-      // stored in w, so we retry.
-      // This happens at most once per run of *this.
-    }
-  while (consumed >> 63);
-
-  return consumed;
+  // The counter can be read before w. If the context started its run after
+  // that, the sum can be negative. The arithmetic shift extends the sign of the
+  // stored difference to bit 63.
+  Unsigned64 consumed = static_cast<Unsigned64>(static_cast<Signed64>(w) >> 1)
+                        + _clock.current().read_counter();
+  return (consumed >> 63) ? ~Unsigned64{0} : consumed;
 }
 
 // ------------------------------------------------------------------------
