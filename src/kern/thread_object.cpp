@@ -786,17 +786,12 @@ PRIVATE inline NOEXPORT
 L4_msg_tag
 Thread_object::sys_thread_stats(L4_msg_tag const &/*tag*/, Utcb const * /*utcb*/, Utcb *out)
 {
-  Clock::Time value;
+  // Respect the fact that the consumed time is only updated on context switch
+  if constexpr (Config::Fine_grained_cputime && !TAG_ENABLED(sync_clock))
+    if (home_cpu() == current_cpu() && this == current())
+      update_consumed_time();
 
-  if (home_cpu() != current_cpu())
-    drq(handle_sys_thread_stats_remote, &value);
-  else
-    {
-      // Respect the fact that the consumed time is only updated on context switch
-      if (this == current())
-        update_consumed_time();
-      value = consumed_time();
-    }
+  Clock::Time value = consumed_time();
 
   reinterpret_cast<Utcb::Time_val *>(out->values)->t = value;
 
