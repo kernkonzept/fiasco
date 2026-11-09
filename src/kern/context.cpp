@@ -1186,7 +1186,11 @@ Context::schedule_switch_to_locked(Context *t)
     rq.set_current_sched(t->sched());
 
   if (t == this) [[unlikely]]
-    return switch_handle_drq();
+    {
+      if constexpr (Config::Fine_grained_cputime && !TAG_ENABLED(sync_clock))
+        update_consumed_time();
+      return switch_handle_drq();
+    }
 
   return switch_exec_locked(t, Not_Helping);
 }
