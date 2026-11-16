@@ -770,7 +770,18 @@ Jdb_bp::action(int cmd, void *&args, char const *&fmt, int &next_char) override
         }
       else
         {
-          unsigned l = (1 << breakpoint_length) - 1;
+          // DBGWVR holds a word aligned address, BAS selects the bytes
+          Address addr = Jdb_input_task_addr::addr();
+          unsigned ofs = addr & 3;
+          if (breakpoint_length == 0
+              || (breakpoint_length == 8 ? (addr & 7) != 0
+                                         : ofs + breakpoint_length > 4))
+            {
+              puts("Watchpoint must not cross a word boundary.");
+              return NOTHING;
+            }
+
+          unsigned l = ((1 << breakpoint_length) - 1) << ofs;
           unsigned a;
           switch (breakpoint_cmd)
             {
@@ -790,10 +801,10 @@ Jdb_bp::action(int cmd, void *&args, char const *&fmt, int &next_char) override
                       | (3 <<  1)  // PAC all
                       | (1 <<  0); // enable
 
-          Jdb::on_each_cpu_pl([val](Cpu_number)
+          Address waddr = addr & ~Address{3};
+          Jdb::on_each_cpu_pl([val, waddr](Cpu_number)
             {
-              set_bw(breakpoint_number, 'w', Jdb_input_task_addr::addr(),
-                     0, val);
+              set_bw(breakpoint_number, 'w', waddr, 0, val);
             });
 
           show_wp(breakpoint_number);
