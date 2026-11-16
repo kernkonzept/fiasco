@@ -173,7 +173,7 @@ Jdb_bt::get_kernel_eip_ebp(Mword &eip1, Mword &eip2, Mword &ebp)
 
       if (thread)
         {
-          ksp = reinterpret_cast<Mword*>(Jdb::entry_frame.cpu(cpu)->sp());
+          ksp = reinterpret_cast<Mword*>(Jdb::entry_frame.cpu(cpu)->ksp());
           tcb = reinterpret_cast<Mword>(thread);
           printf("\n current on cpu %u\n", cxx::int_value<Cpu_number>(cpu));
         }
