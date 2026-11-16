@@ -977,23 +977,22 @@ PUBLIC static
 void
 Jdb::cpu_mask_print(Cpu_mask &m)
 {
-  Cpu_number start = Cpu_number::nil();
   bool first = true;
   for (Cpu_number i : Config::cpu_numbers())
     {
-      if (m.get(i) && start == Cpu_number::nil())
-        start = i;
+      if (!m.get(i))
+        continue;
 
-      bool last = i + Cpu_number(1) == Config::max_num_cpus();
-      if (start != Cpu_number::nil() && (!m.get(i) || last))
+      bool prev = i > Cpu_number::first() && m.get(i - Cpu_number(1));
+      bool next = i + Cpu_number(1) < Config::max_num_cpus()
+                  && m.get(i + Cpu_number(1));
+      if (!prev)
         {
-          printf("%s%u", first ? "" : ",", cxx::int_value<Cpu_number>(start));
+          printf("%s%u", first ? "" : ",", cxx::int_value<Cpu_number>(i));
           first = false;
-          if (i - Cpu_number(!last) > start)
-            printf("-%u", cxx::int_value<Cpu_number>(i) - !(last && m.get(i)));
-
-          start = Cpu_number::nil();
         }
+      else if (!next)
+        printf("-%u", cxx::int_value<Cpu_number>(i));
     }
 }
 
