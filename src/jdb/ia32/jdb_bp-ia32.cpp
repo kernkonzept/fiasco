@@ -291,10 +291,8 @@ Breakpoint::show()
 // return FALSE if all restrictions do match
 PUBLIC
 int
-Breakpoint::restricted(Thread *t)
+Breakpoint::restricted(Thread *t, Jdb_entry_frame *e)
 {
-  Jdb_entry_frame *e = Jdb::get_entry_frame(t->get_current_cpu());
-
   Space *task = t->space();
 #if 0
   // investigate for thread restriction
@@ -345,9 +343,9 @@ Breakpoint::restricted(Thread *t)
 
 PUBLIC
 int
-Breakpoint::test_break(String_buffer *buf, Thread *t)
+Breakpoint::test_break(String_buffer *buf, Thread *t, Jdb_entry_frame *e)
 {
-  if (restricted(t))
+  if (restricted(t, e))
     return 0;
 
   buf->printf("break on %s at " L4_PTR_FMT, mode_names[mode], addr.addr());
@@ -373,11 +371,9 @@ Breakpoint::test_break(String_buffer *buf, Thread *t)
 // Create log entry if breakpoint matches
 PUBLIC
 void
-Breakpoint::test_log(Thread *t)
+Breakpoint::test_log(Thread *t, Jdb_entry_frame *e)
 {
-  Jdb_entry_frame *e = Jdb::get_entry_frame(t->get_current_cpu());
-
-  if (log && !restricted(t))
+  if (log && !restricted(t, e))
     {
       // log breakpoint
       Mword value = 0;
@@ -518,7 +514,7 @@ Jdb_bp::test_break(Cpu_number cpu, Jdb_entry_frame *e, String_buffer *buf, Mword
       {
 	if (bps[i].break_at_instruction())
           e->flags(e->flags() | EFLAGS_RF);
-	if (bps[i].test_break(buf, t))
+	if (bps[i].test_break(buf, t, e))
 	  return 1;
       }
 
@@ -529,10 +525,9 @@ Jdb_bp::test_break(Cpu_number cpu, Jdb_entry_frame *e, String_buffer *buf, Mword
 // Return 1 if debugger should stop
 PUBLIC static
 void
-Jdb_bp::test_log(Mword &dr6)
+Jdb_bp::test_log(Jdb_entry_frame *e, Mword &dr6)
 {
-  Thread *t = Jdb::get_thread(Cpu_number::boot_cpu());
-  Jdb_entry_frame *e = Jdb::get_entry_frame(Cpu_number::boot_cpu());
+  Thread *t = static_cast<Thread *>(context_of(e));
 
   for (int i = 0; i < 4; i++)
     if (dr6 & (1 << i))
@@ -540,7 +535,7 @@ Jdb_bp::test_log(Mword &dr6)
 	if (!bps[i].is_break())
 	  {
 	    // create log entry
-	    bps[i].test_log(t);
+	    bps[i].test_log(t, e);
 	    // consider instruction breakpoints
 	    if (bps[i].break_at_instruction())
 	      e->flags(e->flags() | EFLAGS_RF);
@@ -727,7 +722,7 @@ Jdb_bp::test_other(Cpu_number, Jdb_entry_frame *, String_buffer *buf)
 /** @return 1 if only breakpoints were logged and jdb should not be entered */
 PRIVATE static
 int
-Jdb_bp::test_log_only(Cpu_number, Jdb_entry_frame *)
+Jdb_bp::test_log_only(Cpu_number, Jdb_entry_frame *e)
 {
   Mword dr6 = read_debug_register(6);
 
@@ -736,7 +731,7 @@ Jdb_bp::test_log_only(Cpu_number, Jdb_entry_frame *)
       dr7 = read_debug_register(7);
       // disable breakpoints -- we might trigger a r/w breakpoint again
       write_debug_register(7, dr7 & Val_enter);
-      test_log(dr6);
+      test_log(e, dr6);
       write_debug_register(6, dr6);
       write_debug_register(7, dr7);
       if (!(dr6 & Val_test_other))
