@@ -129,7 +129,7 @@ Jdb_bt::get_user_ebp_following_kernel_stack()
           || !Jdb::peek(Jdb_addr<Address>::kmem_addr(
                           reinterpret_cast<Address *>(ebp)), m1)
           || !Jdb::peek(Jdb_addr<Address>::kmem_addr(
-                          reinterpret_cast<Address *>(ebp + 1)), m2))
+                          reinterpret_cast<Address *>(ebp) + 1), m2))
         // invalid ebp -- leaving
         return 0;
 
