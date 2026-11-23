@@ -71,9 +71,7 @@ Jdb_kern_info_bench::get_time_now()
 #define inst_apic_timer_read						\
   asm volatile ("" : : "r"(Apic::timer_reg_read()))
 
-asm (".p2align 1                                        \n\t"
-     "bench_verify_selector:                            \n\t"
-     ".word " FIASCO_STRINGIFY(GDT_DATA_KERNEL) "       \n\t");
+static Unsigned16 const bench_verify_selector = GDT_DATA_KERNEL;
 
 #define inst_verr_reg                                                   \
   asm volatile ("mov $" FIASCO_STRINGIFY(GDT_DATA_KERNEL) ", %%r13 \n\t" \
@@ -86,10 +84,10 @@ asm (".p2align 1                                        \n\t"
                 : : : "r13");
 
 #define inst_verr_mem                                                   \
-  asm volatile ("verr bench_verify_selector");
+  asm volatile ("verr %0" : : "m" (bench_verify_selector));
 
 #define inst_verw_mem                                                   \
-  asm volatile ("verw bench_verify_selector");
+  asm volatile ("verw %0" : : "m" (bench_verify_selector));
 
 #define BENCH(name, instruction, rounds)				\
   do									\

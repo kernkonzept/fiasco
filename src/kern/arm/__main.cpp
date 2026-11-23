@@ -25,7 +25,7 @@ IMPLEMENTATION[arm && amp]:
 #include "kernel_thread.h"
 #include "platform_control.h"
 
-[[noreturn]] void __amp_main() __asm__("__amp_main");
+[[noreturn]] void __amp_main() __asm__("__amp_main") __attribute__((used));
 
 [[noreturn]] void
 __amp_main()

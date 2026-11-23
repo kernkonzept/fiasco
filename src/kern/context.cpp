@@ -368,7 +368,8 @@ private:
   friend class Jdb_tcb;
 
   /// low level page table switching
-  void switchin_context(Context *) asm ("switchin_context_label") FIASCO_FASTCALL;
+  void switchin_context(Context *) asm ("switchin_context_label")
+    FIASCO_FASTCALL __attribute__((used));
 
   /// low level fpu switching
   void switch_fpu(Context *t);

@@ -26,12 +26,16 @@ private:
    * unmapping it.
    */
   void free_initcall_section();
-  [[noreturn]] void bootstrap() asm ("call_bootstrap") FIASCO_FASTCALL;
   void bootstrap_arch();
   [[noreturn]] void run();
   void check_debug_koptions();
+
+public:
+  [[noreturn]] void bootstrap() FIASCO_FASTCALL;
 };
 
+extern "C" [[noreturn]] void
+call_bootstrap(Kernel_thread *self) FIASCO_FASTCALL;
 
 IMPLEMENTATION:
 
@@ -56,6 +60,13 @@ IMPLEMENTATION:
 #include "timer_tick.h"
 #include "watchdog.h"
 
+
+/// Entry point of the kernel thread, called from assembly code.
+extern "C" [[noreturn]] FIASCO_INIT void
+call_bootstrap(Kernel_thread *self)
+{
+  self->bootstrap();
+}
 
 PUBLIC explicit
 Kernel_thread::Kernel_thread(Ram_quota *q)

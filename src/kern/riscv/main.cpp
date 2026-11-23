@@ -41,8 +41,8 @@ kernel_main()
   assert(Cpu::is_stack_aligned(reinterpret_cast<Mword>(kernel->init_stack())));
 
   // switch to stack of kernel thread and bootstrap the kernel
-  extern char call_bootstrap[];
-  Thread::riscv_fast_exit(kernel->init_stack(), &call_bootstrap, kernel);
+  Thread::riscv_fast_exit(kernel->init_stack(),
+                          reinterpret_cast<void *>(&call_bootstrap), kernel);
 
   // never returns here
 }
@@ -124,9 +124,10 @@ IMPLEMENTATION [riscv && mp]:
   // switch to stack of kernel thread and continue thread init
   __asm__ __volatile__ (
     "  mv   sp, %[stack]      \n"
-    "  tail call_ap_bootstrap \n"
+    "  tail %[bootstrap]      \n"
     :
-    : [stack]   "r" (sp), "r" (a0), "r" (a1)
+    : [stack]   "r" (sp), [bootstrap] "i" (call_ap_bootstrap),
+      "r" (a0), "r" (a1)
     : "memory");
 
   // No return from App_cpu_thread::bootstrap().

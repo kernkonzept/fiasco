@@ -2,6 +2,9 @@ INTERFACE:
 
 #include "vcpu.h"
 
+extern "C" void leave_by_vcpu_upcall(Trap_state *ts);
+extern "C" void leave_by_vcpu_upcall_async_ipc(Trap_state *ts);
+
 EXTENSION class Context
 {
 public:
@@ -156,16 +159,15 @@ PUBLIC inline
 void
 Context::vcpu_save_state_and_upcall()
 {
-  extern char upcall[] asm ("leave_by_vcpu_upcall");
-  _exc_cont.activate(regs(), upcall);
+  _exc_cont.activate(regs(), reinterpret_cast<void *>(&leave_by_vcpu_upcall));
 }
 
 PUBLIC inline
 void
 Context::vcpu_save_state_and_upcall_async_ipc()
 {
-  extern char upcall_async_ipc[] asm ("leave_by_vcpu_upcall_async_ipc");
-  _exc_cont.activate(regs(), upcall_async_ipc);
+  _exc_cont.activate(regs(),
+                     reinterpret_cast<void *>(&leave_by_vcpu_upcall_async_ipc));
 }
 
 PUBLIC inline NEEDS["fpu.h", "space.h",

@@ -19,9 +19,11 @@ public:
 
   static void __amp_entry() asm("__amp_entry");
   static void amp_ap_early_init();
-  static unsigned amp_boot_info_idx() asm("amp_boot_info_idx");
+  static unsigned amp_boot_info_idx() asm("amp_boot_info_idx")
+    __attribute__((used));
 
-  static Cpu_boot_info boot_info[Amp_node::Max_num_nodes - 1] asm("amp_boot_info");
+  static Cpu_boot_info boot_info[Amp_node::Max_num_nodes - 1]
+    asm("amp_boot_info") __attribute__((used));
 };
 
 // ------------------------------------------------------------------------

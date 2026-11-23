@@ -39,9 +39,9 @@ kernel_main()
 
   Mem_unit::tlb_flush();
 
-  extern char call_bootstrap[];
   // switch to stack of kernel thread and bootstrap the kernel
-  Thread::arm_fast_exit(kernel->init_stack(), call_bootstrap, kernel);
+  Thread::arm_fast_exit(kernel->init_stack(),
+                        reinterpret_cast<void *>(&call_bootstrap), kernel);
 
   // never returns here
 }
@@ -138,9 +138,9 @@ IMPLEMENTATION[arm && mp]:
       // switch to stack of kernel thread and continue thread init
       asm volatile
         ("mov sp, %0             \n"  // switch stack
-         "bl  call_ap_bootstrap  \n"
+         "bl  %c1                \n"
          :
-         : "r" (sp), "r" (r0), "r" (r1)
+         : "r" (sp), "i" (call_ap_bootstrap), "r" (r0), "r" (r1)
          : "memory");
     }
 

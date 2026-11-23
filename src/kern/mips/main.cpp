@@ -46,8 +46,9 @@ extern "C" [[noreturn]] void kernel_main()
   // switch to stack of kernel thread and bootstrap the kernel
   __asm__ __volatile__
     ("  move $29,%0             \n"	// switch stack
-     "  jal call_bootstrap      \n"
-     : : "r" (kernel->init_stack()), "r" (a0) : "memory");
+     "  jal %2                  \n"
+     : : "r" (kernel->init_stack()), "r" (a0), "i" (call_bootstrap)
+     : "memory");
 
   // No return from Kernel_thread::bootstrap().
   __builtin_unreachable();
@@ -122,9 +123,9 @@ IMPLEMENTATION[mips && mp]:
       // switch to stack of kernel thread and continue thread init
       asm volatile
         ("move $29, %0            \n"  // switch stack
-         "jal  call_ap_bootstrap  \n"
+         "jal  %3                 \n"
          :
-         : "r" (sp), "r" (r0), "r" (r1)
+         : "r" (sp), "r" (r0), "r" (r1), "i" (call_ap_bootstrap)
          : "memory");
     }
 

@@ -46,9 +46,9 @@ kernel_main(void)
   // switch to stack of kernel thread and bootstrap the kernel
   asm volatile
     ("	movq %3, %%rsp		\n\t"	// switch stack
-     "	call call_bootstrap	\n\t"	// bootstrap kernel thread
+     "	call %P5		\n\t"	// bootstrap kernel thread
      : "=a" (dummy), "=c" (dummy), "=d" (dummy)
-     : "S" (kernel->init_stack()), "D" (kernel)
+     : "S" (kernel->init_stack()), "D" (kernel), "i" (call_bootstrap)
      : "memory");
 
   // No return from Kernel_thread::bootstrap().
@@ -70,9 +70,10 @@ main_switch_ap_cpu_stack(Kernel_thread *kernel, bool resume)
   // switch to stack of kernel thread and bootstrap the kernel
   asm volatile
     ("	mov %[rsp], %%rsp	\n\t"	// switch stack
-     "	call call_ap_bootstrap	\n\t"	// bootstrap kernel thread
+     "	call %P[bootstrap]	\n\t"	// bootstrap kernel thread
      :  "=a" (dummy), "=c" (dummy), "=d" (dummy)
-     :	"D"(kernel), "S"(resume), [rsp]"r" (kernel->init_stack())
+     :	"D"(kernel), "S"(resume), [rsp]"r" (kernel->init_stack()),
+	[bootstrap]"i" (call_ap_bootstrap)
      :  "memory");
 
   // No return from App_cpu_thread::bootstrap().

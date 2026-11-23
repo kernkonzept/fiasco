@@ -4,10 +4,12 @@ INTERFACE [mp]:
 
 class App_cpu_thread : public Kernel_thread
 {
-private:
-  [[noreturn]] void bootstrap(Mword resume) asm ("call_ap_bootstrap")
-         FIASCO_FASTCALL;
+public:
+  [[noreturn]] void bootstrap(Mword resume) FIASCO_FASTCALL;
 };
+
+extern "C" [[noreturn]] void
+call_ap_bootstrap(App_cpu_thread *self, Mword resume) FIASCO_FASTCALL;
 
 IMPLEMENTATION [mp]:
 
@@ -30,6 +32,13 @@ IMPLEMENTATION [mp]:
 #include "timer_tick.h"
 #include "spin_lock.h"
 #include "warn.h"
+
+/// Entry point of an application CPU thread, called from assembly code.
+extern "C" [[noreturn]] void
+call_ap_bootstrap(App_cpu_thread *self, Mword resume)
+{
+  self->bootstrap(resume);
+}
 
 PUBLIC explicit inline
 App_cpu_thread::App_cpu_thread(Ram_quota *q)
