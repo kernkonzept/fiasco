@@ -20,7 +20,8 @@ Spin_lock<Lock_t>::lock_arch()
 #ifdef CONFIG_ARM_MPCORE
 #define PREFETCH_LOCK
 #else
-#define PREFETCH_LOCK "pldw %[lock] \n"
+#define PREFETCH_LOCK ".arch_extension mp \n" \
+                      "pldw %[lock]      \n"
 #endif
 
 #define LOCK_ARCH(z) \

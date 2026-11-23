@@ -257,6 +257,7 @@ refvar _tramp_mp_startup_mair1
 	// compatible with versions of the ARM architecture prior to ARMv8.
 	// {
 #ifndef CONFIG_ARM_MPCORE
+	.arch_extension mp
 	pldw	[r0]
 #endif
 1:	ldrex	r1, [r0]
