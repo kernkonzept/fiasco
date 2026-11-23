@@ -103,8 +103,8 @@ void Uart_geni::shutdown()
 
   // Wait until commands are aborted
   Poll_timeout_counter i(3000000);
-  while (_regs->read32(STATUS) &
-         (STATUS_M_GENI_CMD_ACTIVE | STATUS_S_GENI_CMD_ACTIVE))
+  while (i.test(_regs->read32(STATUS) &
+                (STATUS_M_GENI_CMD_ACTIVE | STATUS_S_GENI_CMD_ACTIVE)))
     ;
 
   // Force defaults on output pads
