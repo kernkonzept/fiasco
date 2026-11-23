@@ -120,7 +120,7 @@ CC_TYPE      := $(if $(CC_IS_CLANG),clang,gcc)
 CXX_IS_CLANG := $(filter 1,$(shell echo __clang__|$\
                   $(call find_cross,$(CXX) -E -P -xc -)))
 CXX_TYPE     := $(if $(CXX_IS_CLANG),clang,gcc)
-LD_verbver   := $(if $(LD),$(shell $(call find_cross,$(LD)) --version))
+LD_verbver   := $(if $(LD),$(shell $(call find_cross,$(LD)) -v))
 LD_TYPE      := $(if $(findstring LLD,$(LD_verbver)),clang,gnu)
 CLANG_TARGET_FLAG = $(addprefix --target=, $(notdir $(CROSS_COMPILE:%-=%)))
 
