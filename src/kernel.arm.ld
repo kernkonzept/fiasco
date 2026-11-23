@@ -109,7 +109,9 @@ SECTIONS {
 
   .kip : AT (end_of_loader) {
     _kernel_image_start = .;
-    *(.kernel_info_page)
+    _kernel_info_pages = .;
+    KEEP(*(.kernel_info_page))
+    ASSERT(my_kernel_info_page == _kernel_info_pages, "KIP not at its start");
     _initkip_start = .;
     KEEP(*(.initkip.version))
     KEEP(*(.initkip.features))

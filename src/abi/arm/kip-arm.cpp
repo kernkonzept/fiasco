@@ -67,8 +67,9 @@ PUBLIC static inline NEEDS["amp_node.h"]
 Kip::Kip_array
 Kip::all_instances()
 {
-  extern char my_kernel_info_page[];
-  Kip *first = reinterpret_cast<Kip*>(my_kernel_info_page);
+  // Defined by the linker script: the KIPs extend beyond the C++ objects.
+  extern char _kernel_info_pages[];
+  Kip *first = reinterpret_cast<Kip*>(_kernel_info_pages);
   return Kip_array(first, Amp_node::Max_num_nodes);
 }
 

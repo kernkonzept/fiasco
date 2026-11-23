@@ -52,7 +52,8 @@ namespace KIP_namespace
     char mem_descs[Size_mem_descs] = {0};
   };
 
-  KIP my_kernel_info_page asm("my_kernel_info_page") __attribute__((section(".kernel_info_page")));
+  KIP my_kernel_info_page asm("my_kernel_info_page")
+    __attribute__((section(".kernel_info_page"), used));
 };
 
 IMPLEMENT
