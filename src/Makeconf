@@ -225,7 +225,7 @@ DIAGNOSTICS_COLOR := $(call CHECKCC,-fdiagnostics-color=always)
 # There are older versions of clang that have the mcdc flag but the feature is
 # not at the stage where we want to use it. That's why we explicitly check for
 # the version number here and dont use CHECK_CXX.
-CLANG_SUPPORTS_MCDC    := $(shell [ $(CCVER_VERSION) -gt 17 ] && echo 1)
+CLANG_SUPPORTS_MCDC := $(if $(filter-out 16 17,$(CCVER_VERSION)),1)
 
 ifneq ($(CONFIG_COV),)
   SHARED_FLAGS-gcc   += -fprofile-arcs -ftest-coverage
