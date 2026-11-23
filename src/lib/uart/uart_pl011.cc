@@ -121,7 +121,8 @@ bool Uart_pl011::enable_rx_irq(bool enable)
 {
   unsigned long mask = UART011_RXIM | UART011_RTIM;
 
-  _regs->write<unsigned int>(UART011_ICR, 0xffff & ~mask);
+  unsigned long keep = char_avail() ? mask : 0;
+  _regs->write<unsigned int>(UART011_ICR, 0xffff & ~keep);
   _regs->write<unsigned int>(UART011_ECR, 0xff);
   if (enable)
     _regs->write<unsigned int>(UART011_IMSC,
