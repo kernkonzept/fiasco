@@ -186,10 +186,11 @@ all doc $(addsuffix .ps,$(DEPS_FILES)) $(addsuffix .svg,$(DEPS_FILES)) TAGS tags
 	$(MAKE) srcdir=$(srcdir) objbase=$(objbase) -f $(srcdir)/Makefile.sub2 $@
 
 # Single targets: the kernel and each unit test, also by their file names and
-# as .debug files. They are phony because the files exist in this directory.
-# All requested single targets are built by one invocation of Makefile.sub2:
-# a .debug file directly, a binary as single-<name> together with its
-# checksum.
+# as .debug files. The requested ones are phony because the files exist in
+# this directory. Only these get rules here: the clean targets include the
+# subsystem rules for the same files. All requested single targets are built
+# by one invocation of Makefile.sub2: a .debug file directly, a binary as
+# single-<name> together with its checksum.
 SINGLE_UTESTS  := $(if $(filter UTEST,$(SUBSYSTEMS)),$(UTEST_TESTS))
 SINGLE_TARGETS := $(KERNEL) $(SINGLE_UTESTS) $(addprefix utest/,$(SINGLE_UTESTS)) \
                   $(addsuffix .debug,$(KERNEL) $(SINGLE_UTESTS))
@@ -198,12 +199,12 @@ SINGLE_SUB2    := $(sort $(filter %.debug,$(SINGLE_GOALS)) \
                     $(addprefix single-,\
                       $(notdir $(filter-out %.debug,$(SINGLE_GOALS)))))
 
-.PHONY: $(SINGLE_TARGETS) single-targets
+.PHONY: $(SINGLE_GOALS) single-targets
 single-targets: $(MODULES_FILES) .Modules.deps create-sources globalconfig.h globalconfig.tags
 	$(MAKE) srcdir=$(srcdir) objbase=$(objbase) -f $(srcdir)/Makefile.sub2 \
 	  $(SINGLE_SUB2)
 
-$(SINGLE_TARGETS): single-targets ;
+$(SINGLE_GOALS): single-targets ;
 
 
 # Divert any target we do not explicitly mention in this Makefile to
