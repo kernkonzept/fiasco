@@ -150,7 +150,10 @@ public:
 
     // INTIDs 1020 - 1023 are spurious on GIC v2 and v3 and do not need an EOI
     if ((num & 0xfffffffcU) == 0x3fc) [[unlikely]]
-      return;
+      {
+        Upstream_irq::ack(u);
+        return;
+      }
 
     handle_irq<IMPL>(num, u);
   }
