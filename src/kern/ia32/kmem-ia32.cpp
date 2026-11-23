@@ -219,13 +219,13 @@ void
 Kmem::map_kernel_virt(Kpdir *dir)
 {
   extern char _kernel_text_start[];
-  extern char _kernel_data_start[];
-  extern char _initcall_end[];
 
   Address virt = Mem_layout::Kernel_image;
   Address text = reinterpret_cast<Address>(&_kernel_text_start);
-  Address data = Super_pg::trunc(reinterpret_cast<Address>(&_kernel_data_start));
-  Address kend = Super_pg::round(reinterpret_cast<Address>(&_initcall_end));
+  Address data =
+    Super_pg::trunc(reinterpret_cast<Address>(&Mem_layout::data_start));
+  Address kend =
+    Super_pg::round(reinterpret_cast<Address>(&Mem_layout::initcall_end));
 
   Kmem_alloc *const alloc = Kmem_alloc::allocator();
   bool ok = true;

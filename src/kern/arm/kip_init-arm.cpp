@@ -114,6 +114,7 @@ Kip_init::init_syscalls(Kip *)
 IMPLEMENTATION [mpu]:
 
 #include "kmem.h"
+#include "mem_layout.h"
 #include "panic.h"
 
 /**
@@ -127,10 +128,10 @@ IMPLEMENT
 void
 Kip_init::map_kip(Kip *k)
 {
-  extern char _kernel_image_start[];
   extern char _kernel_kip_end[];
 
-  auto diff = Kmem::kdir->del(reinterpret_cast<Mword>(&_kernel_image_start),
+  Mword start = reinterpret_cast<Mword>(&Mem_layout::image_start);
+  auto diff = Kmem::kdir->del(start,
                               reinterpret_cast<Mword>(&_kernel_kip_end) - 1U);
   diff |= Kmem::kdir->add(reinterpret_cast<Mword>(k),
                           reinterpret_cast<Mword>(k) + 0xfffU,

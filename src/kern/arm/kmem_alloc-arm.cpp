@@ -106,9 +106,6 @@ Kmem_alloc::Kmem_alloc()
  */
 static void add_initial_pmem()
 {
-  extern char _kernel_image_start[];
-  extern char _initcall_end[];
-
   // Provides phys-to-virt address mapping required to walk the page table
   // hierarchy, which is linked via physical addresses.
   // Relies on 1:1 mapping of the kernel image, or rather that the pages for
@@ -121,8 +118,10 @@ static void add_initial_pmem()
   };
 
   // Find out our virt->phys mapping simply by walking the page table.
-  Address virt = Super_pg::trunc(reinterpret_cast<Address>(_kernel_image_start));
-  Address size = Super_pg::round(reinterpret_cast<Address>(_initcall_end)) - virt;
+  Address virt =
+    Super_pg::trunc(reinterpret_cast<Address>(&Mem_layout::image_start));
+  Address size =
+    Super_pg::round(reinterpret_cast<Address>(Mem_layout::initcall_end)) - virt;
   auto pte = Kmem::kdir->walk(Virt_addr(virt), Kpdir::super_level(), false,
                               Ptab::Null_alloc(), Identity_map());
   assert(pte.is_valid());

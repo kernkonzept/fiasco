@@ -2,13 +2,11 @@ IMPLEMENTATION [arm && mpu]:
 
 #include "cpu.h"
 #include "kmem.h"
+#include "mem_layout.h"
 #include "mmu.h"
 #include "paging.h"
 #include "panic.h"
 #include "static_init.h"
-
-extern char _kernel_image_start[];
-extern char _initcall_end[];
 
 // Located here to be sure kmpu is constructed before setup_mpu() is called!
 static DEFINE_GLOBAL_PRIO(BOOTSTRAP_INIT_PRIO) Global_data<Kpdir> kmpu;
@@ -24,8 +22,8 @@ DEFINE_GLOBAL_CONSTINIT Global_data<Kpdir*> Kmem::kdir(&kmpu);
 static void
 setup_mpu()
 {
-  auto diff = kmpu->add(reinterpret_cast<Mword>(_kernel_image_start),
-                        reinterpret_cast<Mword>(_initcall_end) - 1U,
+  auto diff = kmpu->add(reinterpret_cast<Mword>(&Mem_layout::image_start),
+                        reinterpret_cast<Mword>(Mem_layout::initcall_end) - 1U,
                         Mpu_region_attr::make_attr(L4_fpage::Rights::RWX()),
                         false, Kpdir::Kernel_text);
 

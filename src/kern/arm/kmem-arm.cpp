@@ -50,20 +50,21 @@ IMPLEMENTATION [arm && 64bit && kernel_nx && !cpu_virt && mmu]:
 
 #include "mem_layout.h"
 
+union K_ptab_array;
+extern K_ptab_array kernel_l0_dir;
+
 IMPLEMENT_OVERRIDE
 static
 void
 Kmem::kernel_remap()
 {
-  extern Pdir kernel_l0_dir;
-  Pdir *udir = &kernel_l0_dir;
+  Pdir *udir = reinterpret_cast<Pdir *>(&kernel_l0_dir);
 
-  extern char _kernel_image_start[];
   extern char *_rx_start;
   extern char *_rx_end;
   extern char _initcall_end[];
 
-  Address kernel_start = reinterpret_cast<Address>(&_kernel_image_start);
+  Address kernel_start = reinterpret_cast<Address>(&Mem_layout::image_start);
   Address rx_start = reinterpret_cast<Address>(&_rx_start);
   Address rx_end = reinterpret_cast<Address>(&_rx_end);
   Address kernel_end = reinterpret_cast<Address>(&_initcall_end);
@@ -94,12 +95,11 @@ static
 void
 Kmem::kernel_remap()
 {
-  extern char _kernel_image_start[];
   extern char *_rx_start;
   extern char *_rx_end;
   extern char _initcall_end[];
 
-  Address kernel_start = reinterpret_cast<Address>(&_kernel_image_start);
+  Address kernel_start = reinterpret_cast<Address>(&Mem_layout::image_start);
   Address rx_start = reinterpret_cast<Address>(&_rx_start);
   Address rx_end = reinterpret_cast<Address>(&_rx_end);
   Address kernel_end = reinterpret_cast<Address>(&_initcall_end);

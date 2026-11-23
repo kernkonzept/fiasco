@@ -1,9 +1,3 @@
-IMPLEMENTATION [arm && mmu]:
-
-#include "config.h"
-#include "kmem.h"
-
-// -----------------------------------------------------------------
 INTERFACE [arm && mmu]:
 
 namespace Boot_paging
@@ -17,6 +11,14 @@ union alignas(0x1000) K_ptab_array
   Kpdir kpdir;
   Unsigned8 storage[Boot_paging::Pdir_size];
 };
+
+extern K_ptab_array kernel_l0_dir;
+
+// -----------------------------------------------------------------
+IMPLEMENTATION [arm && mmu]:
+
+#include "config.h"
+#include "kmem.h"
 
 // -----------------------------------------------------------------
 IMPLEMENTATION [arm && mmu && !cpu_virt]:
