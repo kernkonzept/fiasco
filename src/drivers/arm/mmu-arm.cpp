@@ -445,7 +445,7 @@ void Mmu::flush_cache()
   asm volatile
     (
      // write back data cache
-     "1:  mrc p15, 0, r15, c7, c14, 3   \n\t"
+     "1:  mrc p15, 0, APSR_nzcv, c7, c14, 3\n\t"
      "    bne 1b                        \n\t"
      // drain write buffer
      "    mcr p15, 0, %0, c7, c7, 0     \n\t"
@@ -461,7 +461,7 @@ void Mmu::clean_dcache()
   asm volatile
     (
      // write back data cache
-     "1:  mrc p15, 0, r15, c7, c14, 3   \n\t"
+     "1:  mrc p15, 0, APSR_nzcv, c7, c14, 3\n\t"
      "    bne 1b                        \n\t"
      // drain write buffer
      "    mcr p15, 0, %0, c7, c10, 4    \n\t" // drain WB: CP15DSB
@@ -476,7 +476,7 @@ void Mmu::flush_dcache()
   asm volatile
     (
      // write back data cache
-     "1:  mrc p15, 0, r15, c7, c14, 3   \n\t"
+     "1:  mrc p15, 0, APSR_nzcv, c7, c14, 3\n\t"
      "    bne 1b                        \n\t"
      "    mcr  p15, 0, %0, c7, c6, 0    \n\t" // inv D cache
      // drain write buffer
