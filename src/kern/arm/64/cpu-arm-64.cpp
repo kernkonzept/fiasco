@@ -226,6 +226,24 @@ public:
 
   enum
   {
+    /**
+     * Debug and performance monitor traps to EL2.
+     *
+     * Mdcr_tda, Mdcr_tdosa and Mdcr_tdra trap accesses from EL0/EL1 to the
+     * debug registers. The debug registers are not context-switched, which
+     * relies on these traps.
+     *
+     * Mdcr_tpmcr and Mdcr_tpm trap the performance monitors. They are left
+     * out for CONFIG_PERF_CNT_USER: then contexts at EL1 and, through
+     * PMUSERENR_EL0.EN, at EL0 have read and write access to the performance
+     * monitors. The counters are not context-switched, so a context can read
+     * and modify counters used by other contexts.
+     *
+     * Mdcr_tde is not set, unlike on AArch32. For contexts running with
+     * HCR_EL2.TGE=1, it is treated as set, so their debug exceptions are taken
+     * to EL2. Debug exceptions of contexts running with TGE=0 (VMs, EL1
+     * threads) are taken to EL1.
+     */
     Mdcr_bits = (TAG_ENABLED(perf_cnt_user) ? 0 : (Mdcr_tpmcr | Mdcr_tpm))
                 | Mdcr_tda | Mdcr_tdosa | Mdcr_tdra | Mdcr_tpms | Mdcr_ttrf
   };

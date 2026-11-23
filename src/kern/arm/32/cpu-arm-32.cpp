@@ -386,6 +386,25 @@ public:
 
   enum
   {
+    /**
+     * Debug and performance monitor traps to Hyp mode.
+     *
+     * Mdcr_tda, Mdcr_tdosa and Mdcr_tdra trap accesses from PL0/PL1 to the
+     * debug registers. The debug registers are not context-switched, which
+     * relies on these traps.
+     *
+     * Mdcr_tpmcr and Mdcr_tpm trap the performance monitors. They are left
+     * out for CONFIG_PERF_CNT_USER: then contexts at PL1 and, through
+     * PMUSERENR.EN, at PL0 have read and write access to the performance
+     * monitors. The counters are not context-switched, so a context can read
+     * and modify counters used by other contexts.
+     *
+     * Mdcr_tde is set, unlike on AArch64. On ARMv7, executing at PL0 with
+     * HCR.TGE=1 is UNPREDICTABLE if any of Mdcr_tde, Mdcr_tda, Mdcr_tdra or
+     * Mdcr_tdosa is clear. HDCR is not switched per context, so debug
+     * exceptions of contexts running with TGE=0 (VMs, PL1 threads) are taken
+     * to Hyp mode as well.
+     */
     Hdcr_bits = (TAG_ENABLED(perf_cnt_user) ? 0 : (Mdcr_tpmcr | Mdcr_tpm))
                 | Mdcr_tde | Mdcr_tda | Mdcr_tdosa | Mdcr_tdra | Mdcr_ttrf
   };
