@@ -44,8 +44,9 @@ namespace Koptions_ns
   struct Amp_koptions<1>
   { Koptions::Options options = get_options(0); };
 
-  Amp_koptions<Amp_node::Max_num_nodes> const
-  o __attribute__((section(".koptions")));
+  // Not const: bootstrap modifies the options before the kernel starts.
+  Amp_koptions<Amp_node::Max_num_nodes>
+  o __attribute__((section(".koptions"), used));
 }
 
 namespace Koptions {
