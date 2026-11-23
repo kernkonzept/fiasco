@@ -347,6 +347,7 @@ IMPLEMENTATION [arm]:
 asm
 (
 ".section .text.init,\"ax\"            \n"
+".arm                                  \n"
 ".p2align 2                            \n"
 ".type _start,#function                \n"
 ".global _start                        \n"
