@@ -48,6 +48,53 @@ private:
   Counter read_counter() const;
 };
 
+//---------------------------------------------------------------------------
+INTERFACE [64bit]:
+
+EXTENSION class Clock
+{
+public:
+  /**
+   * Clock value that never decreases.
+   *
+   * update() can be called concurrently on any CPU.
+   */
+  class Monotonic_time
+  {
+  public:
+    Time update(Time val);
+
+  private:
+    Time _val = 0;
+  };
+};
+
+//---------------------------------------------------------------------------
+INTERFACE [32bit]:
+
+#include "spin_lock.h"
+
+EXTENSION class Clock
+{
+public:
+  /**
+   * Clock value that never decreases.
+   *
+   * update() can be called concurrently on any CPU.
+   */
+  class Monotonic_time
+  {
+  public:
+    Time update(Time val);
+
+  private:
+    // Low word, the Spin_lock_coloc::Arch_lock bit is used by the lock
+    Spin_lock_coloc<Mword> _lo;
+    Unsigned32 _hi = 0;
+  };
+};
+
+//---------------------------------------------------------------------------
 IMPLEMENTATION:
 
 IMPLEMENT_DEFAULT inline
@@ -63,4 +110,56 @@ Clock::delta()
   Counter r = t - _last_value;
   _last_value = t;
   return Time{r};
+}
+
+//---------------------------------------------------------------------------
+IMPLEMENTATION [64bit]:
+
+#include "atomic.h"
+
+/**
+ * Raise the value to `val` if it is lower.
+ *
+ * \return The new value.
+ */
+IMPLEMENT inline NEEDS["atomic.h"]
+Clock::Time
+Clock::Monotonic_time::update(Time val)
+{
+  for (;;)
+    {
+      Time cur = access_once(&_val);
+      if (cur >= val)
+        return cur;
+
+      if (cas_relaxed(&_val, cur, val))
+        return val;
+    }
+}
+
+//---------------------------------------------------------------------------
+IMPLEMENTATION [32bit]:
+
+#include "lock_guard.h"
+
+/**
+ * Raise the value to `val` if it is lower. The Spin_lock_coloc::Arch_lock bit
+ * of the value is always cleared.
+ *
+ * \return The new value.
+ */
+IMPLEMENT inline NEEDS["lock_guard.h"]
+Clock::Time
+Clock::Monotonic_time::update(Time val)
+{
+  val &= ~Time{Spin_lock_coloc<Mword>::Arch_lock};
+
+  auto g = lock_guard(_lo);
+  Time cur = (Time{_hi} << 32) | _lo.get_unused();
+  if (cur >= val)
+    return cur;
+
+  _lo.set_unused(static_cast<Mword>(val));
+  _hi = val >> 32;
+  return val;
 }

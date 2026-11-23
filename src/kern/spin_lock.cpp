@@ -54,8 +54,10 @@ public:
 template< typename T >
 class Spin_lock_coloc : public Spin_lock<Mword>
 {
-private:
+public:
   enum { Arch_lock = 1 };
+
+private:
   Mword _lock = 0;
 };
 
