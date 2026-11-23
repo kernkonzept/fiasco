@@ -5,13 +5,19 @@
 # created 1996/04/20 by hohmuth
 #
 
-# ccache would make feature detection slower
-CHECKCC  = $(if $(shell $(filter-out $(CCACHE),$(CC)) $(1) $(CHECKCC_FLAGS) \
-           -c -o /dev/null -xc /dev/null >/dev/null 2>&1 || echo X),$(2),$(1))
-CHECKCXX = $(if $(shell $(filter-out $(CCACHE),$(CXX)) $(1) $(CHECKCXX_FLAGS) \
-           -c -o /dev/null -xc++ /dev/null >/dev/null 2>&1 || echo X),$(2),$(1))
-CHECKLD  = $(shell if $(LD) -v "$1" > /dev/null 2>&1; $\
-           then echo "$(1)"; else echo "$(2)"; fi)
+# Results of tool probes are cached in $(probe_cache), see below.
+# probe_key: $(1) = probe type, $(2) = probed arguments
+# probe:     $(1) = cache key, $(2) = shell command printing the result
+probe_empty :=
+probe_space := $(probe_empty) $(probe_empty)
+probe_hash  := \#
+probe_quote = $(subst $(probe_hash),\$(probe_hash),$(subst $$,$$$$,$(1)))
+probe_key   = probed_$(1)_$(subst $(probe_space),_,$(subst $(probe_hash),%23,$\
+              $(subst :,%3A,$(subst =,%3D,$(strip $(2))))))
+probe_set   = $(eval $(1) := $(call probe_quote,$(2)))$\
+              $(file >>$(probe_cache),$(1) := $(call probe_quote,$(2)))
+probe       = $(if $(filter undefined,$(origin $(1))),$\
+                $(call probe_set,$(1),$(shell $(2))))$($(1))
 
 eval_impl = $(if $($(1)_IMPL),$($(1)_IMPL),$(1))
 
@@ -143,9 +149,6 @@ ifneq ($(LD_TYPE),clang)
   LD := $(CROSS_COMPILE)$(LD)
 endif
 
-get_cc_version_part = $\
-  $(shell echo $(1) | $(filter-out $(CCACHE),$(CC)) -E -P -xc -)
-
 CCVER_ID_MAJOR-gcc        := __GNUC__
 CCVER_ID_MINOR-gcc        := __GNUC_MINOR__
 CCVER_ID_PATCHLEVEL-gcc   := __GNUC_PATCHLEVEL__
@@ -153,9 +156,39 @@ CCVER_ID_MAJOR-clang      := __clang_major__
 CCVER_ID_MINOR-clang      := __clang_minor__
 CCVER_ID_PATCHLEVEL-clang := __clang_patchlevel__
 
-CCVER_MAJOR         := $(call get_cc_version_part, $(CCVER_ID_MAJOR-$(CC_TYPE)))
-CCVER_MINOR         := $(call get_cc_version_part, $(CCVER_ID_MINOR-$(CC_TYPE)))
-CCVER_PATCHLEVEL    := $(call get_cc_version_part, $(CCVER_ID_PATCHLEVEL-$(CC_TYPE)))
+# Version "major.minor.patchlevel" of compiler $(1) of type $(2)
+get_cc_version = $(subst $(probe_space),.,$(strip $(shell $\
+  echo $(CCVER_ID_MAJOR-$(2)) $(CCVER_ID_MINOR-$(2)) $\
+       $(CCVER_ID_PATCHLEVEL-$(2)) | $(filter-out $(CCACHE),$(1)) -E -P -xc -)))
+CC_version  := $(call get_cc_version,$(CC),$(CC_TYPE))
+CXX_version := $(call get_cc_version,$(CXX),$(CXX_TYPE))
+
+# ccache would make feature detection slower
+# Keep in sync with probe_sig!
+CHECKCC    = $(if $(call probe,$(call probe_key,cc,$(1)),$\
+               $(filter-out $(CCACHE),$(CC)) $(1) $(CHECKCC_FLAGS) $\
+               -c -o /dev/null -xc /dev/null >/dev/null 2>&1 || echo X),$(2),$(1))
+CHECKCXX   = $(if $(call probe,$(call probe_key,cxx,$(1)),$\
+               $(filter-out $(CCACHE),$(CXX)) $(1) $(CHECKCXX_FLAGS) $\
+               -c -o /dev/null -xc++ /dev/null >/dev/null 2>&1 || echo X),$(2),$(1))
+CHECKLD    = $(if $(call probe,$(call probe_key,ld,$(1)),$\
+               $(LD) -v "$(1)" >/dev/null 2>&1 || echo X),$(2),$(1))
+
+# The probe cache is discarded if the tools or their versions change.
+probe_cache := $(objbase)/.Makeconf.probes
+probe_sig   := $(strip $(CC) | $(CXX) | $(LD) | $(CHECKCC_FLAGS) |$\
+                 $(CHECKCXX_FLAGS) | $(CC_version) | $(CXX_version) |$\
+                 $(LD_verbver))
+-include $(probe_cache)
+ifneq ($(probe_sig_cached),$(probe_sig))
+  $(foreach k,$(filter probed_%,$(.VARIABLES)),$\
+    $(if $(filter file,$(origin $(k))),$(eval undefine $(k))))
+  $(file >$(probe_cache),probe_sig_cached := $(call probe_quote,$(probe_sig)))
+endif
+
+CCVER_MAJOR         := $(word 1,$(subst ., ,$(CC_version)))
+CCVER_MINOR         := $(word 2,$(subst ., ,$(CC_version)))
+CCVER_PATCHLEVEL    := $(word 3,$(subst ., ,$(CC_version)))
 CCVER_VERSION-gcc   := $(CCVER_MAJOR)
 CCVER_VERSION-clang := $(CCVER_MAJOR)$(if $(filter $(CCVER_MAJOR),3),.$(CCVER_MINOR))
 CCVER_VERSION       := $(CCVER_VERSION-$(CC_TYPE))
