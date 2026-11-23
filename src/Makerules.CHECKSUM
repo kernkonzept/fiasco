@@ -28,6 +28,8 @@ do_chksum$(3): setchecksum genchecksum $(1)
 
 $$(CHECKSUM): do_chksum$(3)
 
+single-$(notdir $(1)): do_chksum$(3)
+
 endef
 
 # generate checksum targets for normal kernel build

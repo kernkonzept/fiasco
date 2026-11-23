@@ -25,6 +25,9 @@ $(1).stripped: $(2)
 	$$(VERBOSE)$$(STRIP) -o $$@ $$<
 
 .INTERMEDIATE: $(1).stripped
+
+.PHONY: single-$(notdir $(1))
+single-$(notdir $(1)): $(1)
 endef
 
 # generate $(KERNEL) rule

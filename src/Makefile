@@ -35,6 +35,10 @@ help:
 	@echo "  textconfig     - line-oriented config"
 	@echo "  xconfig        - configure Fiasco (graphical mode)"
 	@echo "  all            - Fiasco binary"
+	@echo "  fiasco         - only the Fiasco binary"
+	@echo "  fiasco.debug   - only the Fiasco binary with debug information"
+	@echo "  test_<name>    - only the unit test <name> (CONFIG_UNIT_TEST),"
+	@echo "                   also as utest/test_<name> or test_<name>.debug"
 	@echo "  clean          - clear all auto-generated files in auto"
 	@echo "  cleanall       - like clean + dependencies"
 	@echo "  mrproper       - like cleanall + config files"
@@ -180,6 +184,26 @@ all doc $(addsuffix .ps,$(DEPS_FILES)) $(addsuffix .svg,$(DEPS_FILES)) TAGS tags
 
 %.S: $(MODULES_FILES) .Modules.deps create-sources globalconfig.h globalconfig.tags
 	$(MAKE) srcdir=$(srcdir) objbase=$(objbase) -f $(srcdir)/Makefile.sub2 $@
+
+# Single targets: the kernel and each unit test, also by their file names and
+# as .debug files. They are phony because the files exist in this directory.
+# All requested single targets are built by one invocation of Makefile.sub2:
+# a .debug file directly, a binary as single-<name> together with its
+# checksum.
+SINGLE_UTESTS  := $(if $(filter UTEST,$(SUBSYSTEMS)),$(UTEST_TESTS))
+SINGLE_TARGETS := $(KERNEL) $(SINGLE_UTESTS) $(addprefix utest/,$(SINGLE_UTESTS)) \
+                  $(addsuffix .debug,$(KERNEL) $(SINGLE_UTESTS))
+SINGLE_GOALS   := $(filter $(SINGLE_TARGETS),$(MAKECMDGOALS))
+SINGLE_SUB2    := $(sort $(filter %.debug,$(SINGLE_GOALS)) \
+                    $(addprefix single-,\
+                      $(notdir $(filter-out %.debug,$(SINGLE_GOALS)))))
+
+.PHONY: $(SINGLE_TARGETS) single-targets
+single-targets: $(MODULES_FILES) .Modules.deps create-sources globalconfig.h globalconfig.tags
+	$(MAKE) srcdir=$(srcdir) objbase=$(objbase) -f $(srcdir)/Makefile.sub2 \
+	  $(SINGLE_SUB2)
+
+$(SINGLE_TARGETS): single-targets ;
 
 
 # Divert any target we do not explicitly mention in this Makefile to
