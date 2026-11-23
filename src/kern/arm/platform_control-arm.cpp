@@ -150,6 +150,7 @@ IMPLEMENTATION [amp && 32bit]:
 
 asm (
   ".text                          \n"
+  ".arm                           \n"
   ".balign 32                     \n" // Make sure it's usable as (H)VBAR
   ".globl __amp_entry             \n"
   "__amp_entry:                   \n"

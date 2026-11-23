@@ -24,6 +24,7 @@ Jdb_kern_info_cpu::Jdb_kern_info_cpu()
 
 asm (
   ".section \".text.jdb\"                     \t\n"
+  ".arm                                       \t\n"
   ".global jdb_mrc_insn                       \t\n"
   ".type jdb_mrc_insn, #function              \t\n"
   "jdb_mrc_insn:   mrc p15, 0, r0, c0, c0, 0  \t\n"
