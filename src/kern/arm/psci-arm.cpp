@@ -381,7 +381,7 @@ public:
 // ------------------------------------------------------------------------
 IMPLEMENTATION [arm && arm_psci && test_support_code]:
 
-Psci::Test_callback Psci::test_cb;
+constinit Psci::Test_callback Psci::test_cb;
 
 PUBLIC static inline
 void
