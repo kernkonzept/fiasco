@@ -143,7 +143,7 @@ void Proc::halt()
                "bic     r2, r1, #1 << 12                                    \n\t"
                "mcr     p15, 0, r2, c1, c0, 0       @ Disable I cache       \n\t"
                "mcr     p15, 0, r0, c7, c0, 4       @ Wait for interrupt    \n\t"
-               "mcr     15, 0, r1, c1, c0, 0        @ Restore ICache enable \n\t"
+               "mcr     p15, 0, r1, c1, c0, 0       @ Restore ICache enable \n\t"
                :::"memory",
                "r0", "r1", "r2", "r3", "r4", "r5",
                "r6", "r7", "r8", "r9", "r10", /* r11: fp */
