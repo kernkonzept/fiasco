@@ -397,8 +397,6 @@ private:
 
   // Pointer to floating point register state
   Fpu_state_ptr _fpu_state;
-  // Implementation-specific consumed CPU time (TSC ticks or usecs)
-  Clock::Time _consumed_time;
 
   Drq _drq;
   // Queue of regular DRQs targeting this context, which are executed when
@@ -476,6 +474,52 @@ private:
   static Per_cpu<Clock> _clock;
   static Per_cpu<Context *> _kernel_ctxt;
   static Per_cpu<Kernel_drq> _kernel_drq;
+};
+
+//----------------------------------------------------------------------------
+INTERFACE [!fine_grained_cputime || !sync_clock]:
+
+EXTENSION class Context
+{
+private:
+  // Implementation-specific consumed CPU time (TSC ticks or usecs)
+  Clock::Time _consumed_time;
+};
+
+//----------------------------------------------------------------------------
+INTERFACE [fine_grained_cputime && sync_clock]:
+
+EXTENSION class Context
+{
+private:
+  /*
+   * Consumed CPU time in clock cycles, encoded as below. Read on any CPU and
+   * written only by the CPU the context runs on.
+   *
+   * Bit 0 clear: the context is not running, the consumed time is the value
+   * shifted right by one.
+   *
+   * Bit 0 set: the context is running, the consumed time is the value shifted
+   * right by one minus the time this context was scheduled, modulo 2^63.
+   * Readers on other CPUs therefore get the consumed time including the current
+   * run without involving the CPU the context runs on.
+   */
+  Unsigned64 _encoded_consumed_time = 0;
+
+  // Highest consumed time in clock cycles returned by consumed_time()
+  Clock::Monotonic_time _reported_consumed_time;
+};
+
+//----------------------------------------------------------------------------
+INTERFACE [fine_grained_cputime && sync_clock && 32bit]:
+
+#include "seq_lock.h"
+
+EXTENSION class Context
+{
+private:
+  // Makes reads of _encoded_consumed_time consistent on 32-bit CPUs
+  Seq_lock _encoded_consumed_time_lock;
 };
 
 //----------------------------------------------------------------------------
@@ -1123,39 +1167,6 @@ Context::fpu_state() &
   return _fpu_state;
 }
 
-/**
- * Add to consumed CPU time.
- * @param quantum Implementation-specific time quantum (TSC ticks or usecs)
- */
-PUBLIC inline
-void
-Context::consume_time(Clock::Time quantum)
-{
-  _consumed_time += quantum;
-}
-
-/**
- * Update consumed CPU time during each context switch and when
- *        reading out the current thread's consumed CPU time.
- */
-IMPLEMENT inline NEEDS ["cpu.h"]
-void
-Context::update_consumed_time()
-{
-  if constexpr (Config::Fine_grained_cputime)
-    consume_time(_clock.current().delta());
-}
-
-IMPLEMENT inline NEEDS ["config.h", "cpu.h"]
-Cpu_time
-Context::consumed_time()
-{
-  if constexpr (Config::Fine_grained_cputime)
-    return _clock.cpu(home_cpu()).us(_consumed_time);
-
-  return _consumed_time;
-}
-
 
 /**
  * Switch scheduling context and execution context.
@@ -1306,7 +1317,7 @@ Context::_switch_exec_common(Context *t, Helping_mode mode)
   t->set_helper(mode);
   t->set_current_cpu(get_current_cpu());
   switch_fpu(t);
-  update_consumed_time();
+  switch_consumed_time(t);
   switch_cpu(t);
   return switch_handle_drq();
 }
@@ -2519,6 +2530,193 @@ Context::rcu_unblock(Rcu_item *i)
 {
   assert(cpu_lock.test());
   return static_cast<Context*>(i)->xcpu_state_change(~Thread_rcu_wait, Thread_ready);
+}
+
+// ------------------------------------------------------------------------
+IMPLEMENTATION [!fine_grained_cputime || !sync_clock]:
+
+/**
+ * Add to consumed CPU time.
+ * @param quantum Implementation-specific time quantum (TSC ticks or usecs)
+ */
+PUBLIC inline
+void
+Context::consume_time(Clock::Time quantum)
+{
+  _consumed_time += quantum;
+}
+
+/**
+ * Update consumed CPU time during each context switch and when reading out the
+ * current thread's consumed CPU time.
+ */
+IMPLEMENT inline NEEDS ["cpu.h"]
+void
+Context::update_consumed_time()
+{
+  if constexpr (Config::Fine_grained_cputime)
+    consume_time(_clock.current().delta());
+}
+
+IMPLEMENT inline NEEDS ["config.h", "cpu.h"]
+Cpu_time
+Context::consumed_time()
+{
+  if constexpr (Config::Fine_grained_cputime)
+    return _clock.cpu(home_cpu()).us(_consumed_time);
+
+  return _consumed_time;
+}
+
+PRIVATE inline NEEDS [Context::update_consumed_time]
+void
+Context::switch_consumed_time(Context *)
+{ update_consumed_time(); }
+
+PROTECTED inline
+void
+Context::start_consumed_time()
+{}
+
+// ------------------------------------------------------------------------
+IMPLEMENTATION [fine_grained_cputime && sync_clock]:
+
+/**
+ * Nothing to do.
+ */
+PUBLIC inline
+void
+Context::consume_time(Clock::Time)
+{}
+
+/**
+ * Nothing to do, _encoded_consumed_time is always up to date.
+ */
+IMPLEMENT inline
+void
+Context::update_consumed_time()
+{}
+
+// consumed_cycles() can return a value that is too high when the context stops
+// on its CPU at the same timeas being read. A later call then reads the lower
+// stored value. _reported_consumed_time keeps the returned value from
+// decreasing.
+IMPLEMENT inline NEEDS ["cpu.h", Context::consumed_cycles]
+Cpu_time
+Context::consumed_time()
+{
+  return _clock.cpu(home_cpu())
+    .us(_reported_consumed_time.update(consumed_cycles()));
+}
+
+/**
+ * Stop the consumed CPU time of this context and start the one of `t`.
+ */
+PRIVATE inline NEEDS [Context::start_running, Context::stop_running]
+void
+Context::switch_consumed_time(Context *t)
+{
+  Clock::Time now = _clock.current().read_counter();
+  stop_running(now);
+  t->start_running(now);
+}
+
+/**
+ * Start the consumed CPU time of the current context of a starting CPU.
+ */
+PROTECTED inline NEEDS [Context::start_running]
+void
+Context::start_consumed_time()
+{ start_running(_clock.current().read_counter()); }
+
+/**
+ * Mark the context as running since `now`.
+ */
+PRIVATE inline NEEDS [Context::write_encoded_consumed_time]
+void
+Context::start_running(Clock::Time now)
+{
+  Clock::Time consumed = _encoded_consumed_time >> 1;
+  write_encoded_consumed_time(((consumed - now) << 1) | 1);
+}
+
+/**
+ * Mark the context as not running since `now`.
+ *
+ * There is a race here where a reader may use a more recent now with the still
+ * running state. The error is expected to be small (this code is executed with
+ * interrupts disabled), and avoiding it incurs undue overhead.
+ */
+PRIVATE inline NEEDS [Context::write_encoded_consumed_time]
+void
+Context::stop_running(Clock::Time now)
+{
+  Clock::Time consumed = (_encoded_consumed_time >> 1) + now;
+  write_encoded_consumed_time(consumed << 1);
+}
+
+/**
+ * Return the consumed clock cycles including the current run.
+ *
+ * Can be called on any CPU.
+ */
+PRIVATE inline NEEDS [Context::read_encoded_consumed_time]
+Clock::Time
+Context::consumed_cycles() const
+{
+  Unsigned64 w, consumed;
+  do
+    {
+      w = read_encoded_consumed_time();
+      if (!(w & 1))
+        return w >> 1;
+
+      // The counter can be read before w. If the context started its run after
+      // that, the sum can be negative. The arithmetic shift extends the sign of
+      // the stored difference to bit 63.
+      consumed = static_cast<Unsigned64>(static_cast<Signed64>(w) >> 1)
+                 + _clock.current().read_counter();
+
+      // If consumed >> 63, the clock value we read  is less than the start time
+      // stored in w, so we retry.
+      // This happens at most once per run of *this.
+    }
+  while (consumed >> 63);
+
+  return consumed;
+}
+
+// ------------------------------------------------------------------------
+IMPLEMENTATION [fine_grained_cputime && sync_clock && 64bit]:
+
+PRIVATE inline
+void
+Context::write_encoded_consumed_time(Unsigned64 w)
+{ atomic_store_relaxed(&_encoded_consumed_time, w); }
+
+PRIVATE inline
+Unsigned64
+Context::read_encoded_consumed_time() const
+{ return atomic_load_relaxed(&_encoded_consumed_time); }
+
+// ------------------------------------------------------------------------
+IMPLEMENTATION [fine_grained_cputime && sync_clock && 32bit]:
+
+PRIVATE inline
+void
+Context::write_encoded_consumed_time(Unsigned64 w)
+{
+  _encoded_consumed_time_lock.lock_write();
+  write_now(&_encoded_consumed_time, w);
+  _encoded_consumed_time_lock.unlock_write();
+}
+
+PRIVATE inline
+Unsigned64
+Context::read_encoded_consumed_time() const
+{
+  return _encoded_consumed_time_lock.read(
+    [&]() { return access_once(&_encoded_consumed_time); });
 }
 
 // ------------------------------------------------------------------------

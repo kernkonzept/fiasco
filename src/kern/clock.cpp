@@ -36,16 +36,15 @@ public:
    */
   Cpu_time us(Time t);
 
-
-private:
-  Counter _last_value = read_counter();
-
   /**
    * Read the current clock counter.
    *
    * \return Clock counter value.
    */
   Counter read_counter() const;
+
+private:
+  Counter _last_value = read_counter();
 };
 
 //---------------------------------------------------------------------------

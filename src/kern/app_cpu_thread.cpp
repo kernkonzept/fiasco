@@ -105,8 +105,11 @@ App_cpu_thread::bootstrap(Mword resume)
   Mem_space::enable_tlb(ccpu);
 
   if (!resume)
-    // Setup initial timeslice
-    Sched_context::rq.current().set_current_sched(sched());
+    {
+      // Setup initial timeslice
+      Sched_context::rq.current().set_current_sched(sched());
+      start_consumed_time();
+    }
 
   if (!resume)
     Per_cpu_data::run_late_ctors(ccpu);
