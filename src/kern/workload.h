@@ -1,12 +1,15 @@
 #pragma once
 
-#include "globalconfig.h"
+#define INIT_WORKLOAD_STR(x) #x
+#define INIT_WORKLOAD_SECTION(name, priority) \
+  name "." INIT_WORKLOAD_STR(priority)
 
-#ifdef CONFIG_BIT64
-# define FN_PTR ".quad"
-#else
-# define FN_PTR ".long"
-#endif
+/* Store a pointer to `function` into the section `name`.`priority`. */
+#define INIT_WORKLOAD_ENTRY(name, priority, function)                     \
+  extern "C" void function();                                             \
+  static void (* const init_workload_##function)()                        \
+    __attribute__((section(INIT_WORKLOAD_SECTION(name, priority)), used)) \
+    = function
 
 /**
  * Mark this function as workload for the boot CPU.
@@ -22,10 +25,8 @@
  *
  * This function is called from Kernel_thread::init_workload().
  */
-#define INIT_WORKLOAD(priority, function)               \
-  asm (".pushsection .init_workload." # priority ", \"a\" \n\t" \
-       FN_PTR " " #function "                             \n\t" \
-       ".popsection                                       \n\t")
+#define INIT_WORKLOAD(priority, function) \
+  INIT_WORKLOAD_ENTRY(".init_workload", priority, function)
 
 /**
  * Mark this function as workload for an application CPU.
@@ -35,10 +36,8 @@
  *
  * This function is called from App_cpu_thread::init_workload().
  */
-#define INIT_WORKLOAD_APP_CPU(priority, function)                       \
-  asm (".pushsection .init_workload_app_cpu." # priority ", \"a\" \n\t" \
-       FN_PTR " " #function "                                     \n\t" \
-       ".popsection                                               \n\t")
+#define INIT_WORKLOAD_APP_CPU(priority, function) \
+  INIT_WORKLOAD_ENTRY(".init_workload_app_cpu", priority, function)
 
 /**
  * Initialization priority of the standard kernel workload.
