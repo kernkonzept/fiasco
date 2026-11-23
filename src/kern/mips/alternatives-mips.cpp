@@ -19,17 +19,24 @@ struct Alternative_insn
   Signed32 orig; ///< offset of the original instruction relative to `this`
   Signed32 alt;  ///< offset of the alternative instruction relative to `this`
   Unsigned32 feature; ///< feature bit that enables the alternative
-  Unsigned8 total_len; ///< Total number of bytes in the code
-  Unsigned8 r_len;     ///< Length of this replacement in bytes
+  Unsigned16 total_len; ///< Total number of bytes in the code
+  Unsigned16 r_len;     ///< Length of this replacement in bytes
 };
 
+/*
+ * The lengths refer to the replacement in another section and to the .skip
+ * padding, whose size depends on the replacement, so the assembler resolves
+ * them after layout. The LLVM assembler for MIPS emits 0 for such a ".byte"
+ * value, so the lengths are 16-bit values.
+ */
 #define ASM_ALTERNATIVE_ENTRY(feature, idx) \
+        ".balign 4                 \n\t"    \
         "888:                      \n\t"    \
         ".long 819b - 888b         \n\t"    \
         ".long 889" # idx "f - 888b\n\t"    \
         ".word " # feature "       \n\t"    \
-        ".byte 839b - 819b         \n\t"    \
-        ".byte 8991f - 8891f       \n\t"
+        ".2byte 839b - 819b        \n\t"    \
+        ".2byte 8991f - 8891f      \n\t"
 
 #define ALTERNATIVE_INSN(orig_insn, new_insn, feature)    \
         "819:\n\t"                                        \

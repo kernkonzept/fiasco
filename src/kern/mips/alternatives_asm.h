@@ -20,12 +20,13 @@
 
 .macro ASM_ALTERNATIVE_ALT_START alt, feature
 	.pushsection	.alt_insns, "a"
+	.balign	4
 888:
 	.long	819b - 888b
 	.long	889\alt\()f  - 888b
 	.word	\feature
-	.byte	839b - 819b
-	.byte	899\alt\()f  - 889\alt\()f
+	.2byte	839b - 819b
+	.2byte	899\alt\()f  - 889\alt\()f
 	.popsection
 	.pushsection	.alt_insn_replacement, "ax"
 889\alt :
