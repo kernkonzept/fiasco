@@ -83,7 +83,7 @@
    periodic timer.
 */
 	.set push
-	.set virt
+	ASM_SET_VIRT
 	.set noreorder
 	mfgc0	k1, CP0_CAUSE
 	mfc0	k0, CP0_GUESTCTL2

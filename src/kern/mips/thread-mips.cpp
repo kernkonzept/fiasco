@@ -237,6 +237,7 @@ Thread::handle_slow_trap(Trap_state::Cause cause, Trap_state *ts,
       asm volatile (".set push          \n\t"
                     ".set reorder       \n\t"
                     ".set mips2         \n\t"
+                    ".set hardfloat     \n\t"
                     "cfc1 %0, $31       \n\t"
                     "cfc1 %1, $0        \n\t"
                     ".set pop           \n\t"
@@ -490,7 +491,7 @@ thread_guest_tlb_probe(Mword *pfa)
   mfgc0_32(&gindex, Cp0_index);
   mfgc0(&gentryhi, Cp0_entry_hi);
   mtgc0((*pfa & ~0x3ff) | (gentryhi & 0x3ff), Cp0_entry_hi);
-  asm volatile (".set push; .set virt; ehb; tlbgp; ehb; .set pop");
+  asm volatile (".set push\n\t" ASM_SET_VIRT "ehb; tlbgp; ehb; .set pop");
   Mword index;
   mfgc0_32(&index, Cp0_index);
   if (index & (1UL << 31))
@@ -507,7 +508,7 @@ thread_guest_tlb_probe(Mword *pfa)
   mfgc0(&gelo[0], Cp0_entry_lo1);
   mfgc0(&gelo[1], Cp0_entry_lo2);
   mfgc0_32(&gpmask, Cp0_page_mask);
-  asm volatile (".set push; .set virt; tlbgr; ehb; .set pop");
+  asm volatile (".set push\n\t" ASM_SET_VIRT "tlbgr; ehb; .set pop");
 
   Mword entry;
   Mword mask;
@@ -536,7 +537,7 @@ thread_translate_gva_32bit_segments(Mword *pfa)
 #define ASM_SEGCTL_ALT(val, reg, feature) \
   asm (ALTERNATIVE_INSN(                  \
         "li %0, "#val,                    \
-        ".set push; .set virt\n\t"        \
+        ".set push\n\t" ASM_SET_VIRT      \
         "mfgc0 %0, $5, "#reg"\n\t"        \
         ".set pop", (1 << 8)) : "=r" (cfg))
 

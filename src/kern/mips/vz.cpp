@@ -369,7 +369,7 @@ Vz::State::save_guest_tlb_entry(int guest_id, unsigned i)
   auto &tlb = g_tlb_wired[i];
   mtgc0_32(i, Cp0_index);
   ehb();
-  asm volatile (".set push; .set virt; tlbgr; .set pop");
+  asm volatile (".set push\n\t" ASM_SET_VIRT "tlbgr; .set pop");
   ehb();
   auto ctl1 = Mips::mfc0_32(Mips::Cp0_guest_ctl_1);
 
@@ -598,7 +598,7 @@ Vz::State::load_guest_tlb_entry(int guest_id, unsigned i)
       "  mtc0\t$1, $10, 4\n\t"
       ".set pop" : : "r"(guest_id));
   ehb();
-  asm volatile (".set push; .set virt; tlbgwi; .set pop");
+  asm volatile (".set push\n\t" ASM_SET_VIRT "tlbgwi; .set pop");
   ehb();
 }
 

@@ -63,6 +63,7 @@ Fpu::fir_read()
       ".set push    \n"
       ".set reorder \n"
       ".set mips1   \n"
+      ".set hardfloat\n"
       "cfc1 %0, $0  \n"
       ".set pop     \n"
       : "=r" (fir));
@@ -78,6 +79,7 @@ Fpu::fcr_read()
       ".set push    \n"
       ".set reorder \n"
       ".set mips1   \n"
+      ".set hardfloat\n"
       "cfc1 %0, $31 \n"
       ".set pop     \n"
       : "=r" (fcr));

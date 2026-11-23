@@ -452,7 +452,7 @@ Mem_unit::_vz_guest_tlb_flush_impl(unsigned guest_id)
       // Guest:index = idx
       Mips::mtgc0_32(idx, Mips::Cp0_index);
       Mips::ehb();
-      asm volatile (".set push; .set virt; tlbgr; .set pop");
+      asm volatile (".set push\n\t" ASM_SET_VIRT "tlbgr; .set pop");
       Mips::ehb();
       Mword ctl1 = vz_guest_ctl1();
       auto egid = (ctl1 >> 16) & 0xff;
@@ -467,7 +467,7 @@ Mem_unit::_vz_guest_tlb_flush_impl(unsigned guest_id)
 
       Mips::mtgc0(Entry_hi_EHINV, Mips::Cp0_entry_hi);
       asm volatile (
-          ".set push; .set virt\n\t"
+          ".set push\n\t" ASM_SET_VIRT
           "ehb\n\t"
           "tlbgwi\n\t"
           ".set pop");
@@ -571,7 +571,7 @@ Mem_unit::_vz_guest_tlbinv_tlb_flush_impl(unsigned guest_id)
 {
   set_vz_guest_rid(vz_guest_ctl1(), guest_id);
   Mips::ehb();
-  asm volatile (".set push; .set virt; tlbginvf; .set pop");
+  asm volatile (".set push\n\t" ASM_SET_VIRT "tlbginvf; .set pop");
 }
 
 /**

@@ -6,6 +6,7 @@
 
 INTERFACE [mips]:
 
+#include "asm_mips.h"
 #include "std_macros.h"
 
 #define FIASCO_CP0_SIZE_ERROR(size, reg, sel)              \
@@ -212,7 +213,7 @@ namespace Mips
 
     Smword v;
     asm volatile (
-        ".set push\n\t.set virt\n\t"
+        ".set push\n\t" ASM_SET_VIRT
         "mfgc0\t%0, $%1, %2\n\t"
         ".set pop"
         : "=r"(v) : "i"(reg), "i"(sel));
@@ -245,7 +246,7 @@ namespace Mips
     if (!is_32bit(reg, sel))
       FIASCO_CP0_SIZE_ERROR("32bit", reg, sel);
 
-    asm (".set push\n\t.set virt\n\t"
+    asm (".set push\n\t" ASM_SET_VIRT
          "mtgc0\t%z0, $%1, %2\n\t"
          ".set pop" : : "Jr"(v), "i"(reg), "i"(sel));
   }
@@ -276,11 +277,12 @@ namespace Mips
   inline void tlbwi()
   { __asm__ __volatile__ ("tlbwi"); }
 
+  // The LLVM assembler does not support ".set eva".
   inline void tlbinv()
-  { __asm__ __volatile__ (".set push; .set eva; tlbinv; .set pop"); }
+  { __asm__ __volatile__ (".word 0x42000003 # tlbinv"); }
 
   inline void tlbinvf()
-  { __asm__ __volatile__ (".set push; .set eva; tlbinvf; .set pop"); }
+  { __asm__ __volatile__ (".word 0x42000004 # tlbinvf"); }
 
 } // namespace Mips
 
@@ -299,7 +301,7 @@ mfgc0(Mword *v, unsigned reg, unsigned sel)
   // note: the "m" constraint is to force the compiler to assume
   // that the asm statement has varying inputs and might not be
   // moved out of loops etc.
-  asm (".set push\n\t.set virt\n\t"
+  asm (".set push\n\t" ASM_SET_VIRT
        "mfgc0\t%0, $%1, %2\n\t"
        ".set pop"
        : "=r"(*v) : "i"(reg), "i"(sel), "m"(*v));
@@ -314,7 +316,7 @@ mfgc0(unsigned reg, unsigned sel)
 
   Smword v;
   asm volatile (
-      ".set push\n\t.set virt\n\t"
+      ".set push\n\t" ASM_SET_VIRT
       "mfgc0\t%0, $%1, %2\n\t"
       ".set pop"
       : "=r"(v) : "i"(reg), "i"(sel));
@@ -342,7 +344,7 @@ mtgc0(Mword v, unsigned reg, unsigned sel)
   if (!is_mword(reg, sel))
     FIASCO_CP0_SIZE_ERROR("mword", reg, sel);
 
-  asm (".set push\n\t.set virt\n\t"
+  asm (".set push\n\t" ASM_SET_VIRT
        "mtgc0\t%z0, $%1, %2\n\t"
        ".set pop" : : "Jr"(v), "i"(reg), "i"(sel));
 }
@@ -375,7 +377,7 @@ mfgc0(Mword *v, unsigned reg, unsigned sel)
   // note: the "m" constraint is to force the compiler to assume
   // that the asm statement has varying inputs and might not be
   // moved out of loops etc.
-  asm (".set push\n\t.set virt\n\t"
+  asm (".set push\n\t" ASM_SET_VIRT
        "dmfgc0\t%0, $%1, %2\n\t"
        ".set pop"
        : "=r"(*v) : "i"(reg), "i"(sel), "m"(*v));
@@ -390,7 +392,7 @@ mfgc0(unsigned reg, unsigned sel)
 
   Smword v;
   asm volatile (
-      ".set push\n\t.set virt\n\t"
+      ".set push\n\t" ASM_SET_VIRT
       "dmfgc0\t%0, $%1, %2\n\t"
       ".set pop"
       : "=r"(v) : "i"(reg), "i"(sel));
@@ -418,7 +420,7 @@ mtgc0(Mword v, unsigned reg, unsigned sel)
   if (!is_mword(reg, sel))
     FIASCO_CP0_SIZE_ERROR("mword", reg, sel);
 
-  asm (".set push\n\t.set virt\n\t"
+  asm (".set push\n\t" ASM_SET_VIRT
        "dmtgc0\t%z0, $%1, %2\n\t"
        ".set pop" : : "Jr"(v), "i"(reg), "i"(sel));
 }

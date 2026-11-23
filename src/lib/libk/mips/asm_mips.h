@@ -59,3 +59,21 @@
 #endif
 
 #endif
+
+/* Enable the VZ instructions. The LLVM assembler accepts them only for
+   release 5 and newer. */
+#if __mips_isa_rev >= 5 || !defined(__clang__)
+# define ASM_SET_VIRT_ISA
+#elif defined(__mips64)
+# define ASM_SET_VIRT_ISA .set mips64r5;
+#else
+# define ASM_SET_VIRT_ISA .set mips32r5;
+#endif
+
+#ifndef __ASSEMBLER__
+# define ASM_STR_(x)  #x
+# define ASM_STR(x)   ASM_STR_(x)
+# define ASM_SET_VIRT ASM_STR(ASM_SET_VIRT_ISA) " .set virt\n\t"
+#else
+# define ASM_SET_VIRT ASM_SET_VIRT_ISA .set virt
+#endif
