@@ -38,6 +38,9 @@ mmu_IMPL		:= mmu mmu-arm mmu-arm-$(BITS)
 reset_IMPL		:=
 NOOPT			+= $(patsubst %.o, %, $(OBJ_DRIVERS))
 ALWAYS_INLINE           += mem
+# Not instrumented by KASAN (see Modules.generic), the bootstrap objects are
+# excluded in Makerules.KERNEL.arm.
+NOKASAN			+= kmem_alloc-arm
 
 #
 # LIBC Subsystem addendum

@@ -119,6 +119,7 @@ private:
 
 IMPLEMENTATION:
 
+#include "kasan.h"
 #include <cassert>
 
 #include "atomic.h"
@@ -362,6 +363,19 @@ Kmem_alloc::free_array(T *b, unsigned elems)
   this->free(Bytes(sizeof(T) * elems), b);
 }
 
+/**
+ * Size of the buddy block that holds an allocation of `sz` bytes.
+ */
+PRIVATE static inline
+unsigned long
+Kmem_alloc::block_size(unsigned long sz)
+{
+  unsigned long b = Alloc::Min_size;
+  while (b < sz)
+    b <<= 1;
+  return b;
+}
+
 PUBLIC
 void *
 Kmem_alloc::alloc(Bytes size)
@@ -380,12 +394,15 @@ Kmem_alloc::alloc(Bytes size)
       Kmem_alloc_reaper::morecore (/* desperate= */ true);
 
       auto guard = lock_guard(&lock);
+      flush_quarantine_locked();
       ret = a->alloc(sz);
     }
 
   if (!ret) [[unlikely]]
     WARNX(Error, "Out of memory requesting 0x%lx bytes!\n",
           cxx::int_value<Bytes>(size));
+  else
+    kasan_alloc(ret, sz);
 
   return ret;
 }
@@ -396,8 +413,7 @@ Kmem_alloc::free(Bytes size, void *page)
 {
   const size_t sz = cxx::int_value<Bytes>(size);
   assert(sz >= 8 /* NEW INTERFACE PARANOIA */);
-  auto guard = lock_guard(&lock);
-  a->free(page, sz);
+  release(page, sz, reinterpret_cast<Address>(__builtin_return_address(0)));
 }
 
 IMPLEMENT_DEFAULT static inline NEEDS["mem_layout.h"]
@@ -546,6 +562,7 @@ Kmem_alloc::setup_kmem_from_kip_md_tmp(unsigned long freemap_size,
                md.size() >> 20 ?: md.size() >> 10, md.size() >> 20 ? 'M' : 'K',
                md.start(), md.end());
 
+      Kasan::poison(reinterpret_cast<void *>(kern), size, Kasan::Kmem_free);
       a->add_mem(reinterpret_cast<void *>(kern), size);
       md.type(Mem_desc::Reserved);
       md.ext_type(Mem_desc::Reserved_heap);
@@ -667,4 +684,240 @@ Kmem_alloc::debug_dump()
   printf("Used %llu%%, %lu KiB out of %lu KiB of Kmem\n",
          100ULL * (_orig_free - free) / _orig_free,
          (_orig_free - free + 1023) / 1024, (_orig_free + 1023) / 1024);
+}
+
+//----------------------------------------------------------------------------
+IMPLEMENTATION [!kasan]:
+
+PRIVATE static inline
+void
+Kmem_alloc::init_kasan(Address, Address)
+{}
+
+PRIVATE static inline
+void
+Kmem_alloc::kasan_alloc(void *, size_t)
+{}
+
+PRIVATE static inline
+void
+Kmem_alloc::flush_quarantine_locked()
+{}
+
+PRIVATE static inline
+void
+Kmem_alloc::release(void *page, size_t sz, Address)
+{
+  auto guard = lock_guard(&lock);
+  a->free(page, sz);
+}
+
+//----------------------------------------------------------------------------
+INTERFACE [kasan]:
+
+EXTENSION class Kmem_alloc
+{
+  /// Freed block in the quarantine; the link is kept in the block itself.
+  struct Quarantined
+  {
+    Quarantined *next;
+    unsigned long size;
+  };
+
+  /// The quarantine holds at most 1/2^Quarantine_shift of the kernel memory.
+  enum : unsigned { Quarantine_shift = 5 };
+
+  static Global_data<Address> _kasan_start;
+  static Global_data<unsigned long> _kasan_size;
+  static Global_data<unsigned char *> _kasan_orders;
+  static Global_data<Quarantined *> _q_head;
+  static Global_data<Quarantined *> _q_tail;
+  static Global_data<unsigned long> _q_bytes;
+  static Global_data<unsigned long> _q_limit;
+};
+
+//----------------------------------------------------------------------------
+IMPLEMENTATION [kasan]:
+
+#include <cstring>
+#include "kasan.h"
+#include "mem_layout.h"
+
+DEFINE_GLOBAL Global_data<Address> Kmem_alloc::_kasan_start;
+DEFINE_GLOBAL Global_data<unsigned long> Kmem_alloc::_kasan_size;
+DEFINE_GLOBAL Global_data<unsigned char *> Kmem_alloc::_kasan_orders;
+DEFINE_GLOBAL Global_data<Kmem_alloc::Quarantined *> Kmem_alloc::_q_head;
+DEFINE_GLOBAL Global_data<Kmem_alloc::Quarantined *> Kmem_alloc::_q_tail;
+DEFINE_GLOBAL Global_data<unsigned long> Kmem_alloc::_q_bytes;
+DEFINE_GLOBAL Global_data<unsigned long> Kmem_alloc::_q_limit;
+
+/**
+ * Allocate the KASAN shadow for the kernel memory [start, end) and start
+ * checking.
+ *
+ * Must be called after the kernel memory is mapped and before the buddy
+ * allocator gets it: the shadow is taken from the kernel memory itself, so
+ * it is reachable through the kernel memory mapping.
+ */
+PRIVATE static FIASCO_INIT
+void
+Kmem_alloc::init_kasan(Address start, Address end)
+{
+  unsigned long size = Kasan::shadow_size(end - start);
+  size = (size + Config::PAGE_SIZE - 1) & ~(Config::PAGE_SIZE - 1);
+
+  // Behind the shadow: one byte per smallest buddy block for the size of
+  // allocated blocks. Both come from one allocation because the number of
+  // memory descriptor fixups is limited, and the total is rounded up to
+  // pages so that later permanent allocations (e.g., the buddy free map)
+  // stay aligned.
+  unsigned long orders = (end - start) / Alloc::Min_size + 1;
+  unsigned long total = (size + orders + Config::PAGE_SIZE - 1)
+                        & ~(Config::PAGE_SIZE - 1);
+  Address shadow = permanent_alloc(total, Order(Config::PAGE_SHIFT));
+  void *o = reinterpret_cast<void *>(Mem_layout::phys_to_pmem(shadow + size));
+  memset(o, 0, orders);
+  _kasan_orders = static_cast<unsigned char *>(o);
+  _kasan_start = start;
+  _kasan_size = end - start;
+  _q_limit = (end - start) >> Quarantine_shift;
+
+  Kasan::init(reinterpret_cast<void *>(Mem_layout::phys_to_pmem(shadow)),
+              start, end - start);
+}
+
+/**
+ * Size-table entry for a block starting at `p`, nullptr if `p` is not
+ * covered.
+ *
+ * The entry holds the order (relative to Alloc::Min_size) plus one of the
+ * allocated block starting at `p`, 0 if no allocated block starts there.
+ */
+PRIVATE static inline
+unsigned char *
+Kmem_alloc::kasan_order_slot(void const *p)
+{
+  Address offs = reinterpret_cast<Address>(p) - _kasan_start;
+  if (!_kasan_orders || offs >= _kasan_size)
+    return nullptr;
+  return _kasan_orders + offs / Alloc::Min_size;
+}
+
+PRIVATE static inline
+unsigned char
+Kmem_alloc::kasan_order(unsigned long block)
+{
+  unsigned char o = 0;
+  while ((Alloc::Min_size << o) < block)
+    ++o;
+  return o;
+}
+
+/**
+ * Make a new allocation of `sz` bytes accessible, the rest of its block
+ * becomes a redzone.
+ */
+PRIVATE static
+void
+Kmem_alloc::kasan_alloc(void *p, size_t sz)
+{
+  unsigned long bs = block_size(sz);
+  Kasan::unpoison(p, sz);
+  Kasan::poison(static_cast<char *>(p) + sz, bs - sz, Kasan::Kmem_redzone);
+  if (unsigned char *o = kasan_order_slot(p))
+    *o = kasan_order(bs) + 1;
+}
+
+/**
+ * Free a block for real: the oldest block of the quarantine.
+ */
+PRIVATE static
+void
+Kmem_alloc::quarantine_pop_locked()
+{
+  Quarantined *q = _q_head;
+  _q_head = q->next;
+  if (!_q_head)
+    _q_tail = nullptr;
+  _q_bytes = _q_bytes - block_size(q->size);
+  a->free(q, q->size);
+}
+
+/**
+ * Free all blocks in the quarantine, e.g., because memory is short.
+ */
+PRIVATE static
+void
+Kmem_alloc::flush_quarantine_locked()
+{
+  while (_q_head)
+    quarantine_pop_locked();
+}
+
+/**
+ * Check a free of `sz` bytes at `page` and put the block into the
+ * quarantine.
+ *
+ * Invalid frees (double free, a pointer that is not the start of an
+ * allocated block, a size that does not match the allocated block) are
+ * reported and the block is not freed. Valid blocks stay inaccessible in the
+ * quarantine for a while before they are returned to the buddy allocator, so
+ * that accesses after the free are detected also when the memory would
+ * have been reused right away.
+ */
+PRIVATE static
+void
+Kmem_alloc::release(void *page, size_t sz, Address ip)
+{
+  unsigned long bs = block_size(sz);
+  unsigned char *o = kasan_order_slot(page);
+  if (!o)
+    {
+      auto guard = lock_guard(&lock);
+      a->free(page, sz);
+      return;
+    }
+
+  char const *err = nullptr;
+  unsigned long allocated = 0;
+  if (reinterpret_cast<Address>(page) & (bs - 1))
+    err = "invalid free (not an allocated Kmem_alloc block)";
+  else if (!*o)
+    err = Kasan::shadow(page) == Kasan::Kmem_freed
+          ? "double free (Kmem_alloc block)"
+          : "invalid free (not an allocated Kmem_alloc block)";
+  else if (*o != kasan_order(bs) + 1)
+    {
+      err = "free with wrong size (Kmem_alloc block)";
+      allocated = Alloc::Min_size << (*o - 1);
+    }
+
+  if (err) [[unlikely]]
+    {
+      Kasan::report_free(err, page, sz, ip, allocated);
+      return;
+    }
+
+  *o = 0;
+  Kasan::poison(page, bs, Kasan::Kmem_freed);
+
+  auto guard = lock_guard(&lock);
+  if (!Kasan::quarantine())
+    {
+      a->free(page, sz);
+      return;
+    }
+
+  Quarantined *q = static_cast<Quarantined *>(page);
+  q->next = nullptr;
+  q->size = sz;
+  if (_q_tail)
+    _q_tail->next = q;
+  else
+    _q_head = q;
+  _q_tail = q;
+  _q_bytes = _q_bytes + bs;
+
+  while (_q_bytes > _q_limit)
+    quarantine_pop_locked();
 }

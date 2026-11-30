@@ -705,6 +705,25 @@ config STACK_DEPTH
 	  lists'' scans the TCB for these magic numbers and shows the
 	  currently used depth of each thread.
 
+config KASAN
+	bool "Kernel address sanitizer (KASAN)"
+	depends on MMU && EXPERIMENTAL && !AMP
+	help
+	  Instrument all memory accesses of the kernel and check them against
+	  a shadow map of the kernel memory: accesses to freed memory, to
+	  memory that was never allocated, and behind the end of a slab object
+	  or Kmem_alloc block are reported on the console, as are double frees
+	  and other invalid frees. Freed memory is kept in a quarantine before
+	  it is reused, to detect more use-after-free bugs.
+
+	  This covers memory from the kernel allocators (buddy and slab
+	  caches) only; stack, global variables and the kernel image are not
+	  checked. The shadow takes 1/8 of the kernel memory, the quarantine
+	  up to another 1/32, slab objects need more space for redzones, and
+	  the kernel becomes considerably slower.
+
+	  Say N unless you are debugging the kernel.
+
 config BEFORE_IRET_SANITY
 	bool "Sanity checks at syscall entry/exit"
 	depends on PF_PC

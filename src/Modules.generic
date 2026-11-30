@@ -34,7 +34,7 @@ INTERFACES_KERNEL	:= cpu_mask rcupdate kobject_mapdb context_base pm \
                            obj_space_types obj_space_phys_util \
 			   ready_queue_fp obj_space ptab_base ram_quota      \
 			   ref_obj mem_space reply_space space \
-			   kmem kmem_alloc kmem_mmio slab_cache         \
+			   kmem kmem_alloc kmem_mmio slab_cache kasan   \
 			   mem_layout kmem_slab switch_lock kip_init         \
 			   helping_lock cpu_lock timer timeout   \
 			   ipc_timeout ipc_remote_timeout timeslice_timeout  \
@@ -249,6 +249,15 @@ CSRC_LIBC-$(CONFIG_OUTPUT)  += \
                      vsprintf.c
 
 CSRC_LIBC         += $(CSRC_LIBC-y)
+
+#
+# Not instrumented by KASAN (CONFIG_KASAN): the debugger (reads arbitrary
+# memory), the libc, the kernel allocators (they use free memory for their
+# bookkeeping), and KASAN itself. Architectures add their early boot code.
+#
+NOKASAN += $(patsubst %.o, %, $(OBJ_LIBC) $(OBJ_JDB) $(OBJ_LIBDISASM) \
+                              $(OBJ_LIBGZIP) $(OBJ_LIBREGEX)) \
+           kasan kmem_alloc buddy_alloc slab_cache
 
 #
 # LIBCOV subsystem

@@ -121,6 +121,11 @@ NOOPT                   += $(filter jdb%,\
                                $(if $($(in)_IMPL),$($(in)_IMPL),$(in))))
 NOOPT                   += tb_entry tb_entry_output
 
+# Not instrumented by KASAN (see Modules.generic): the bootstrap code runs
+# before paging is enabled and is linked separately (together with gcc_lib).
+NOKASAN                 += $(filter bootstrap%,$(patsubst %.o,%,$(OBJ_KERNEL))) \
+                           gcc_lib kmem_alloc-riscv
+
 #
 # LIBK subsystem
 #

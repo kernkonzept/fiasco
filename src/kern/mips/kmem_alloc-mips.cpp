@@ -9,6 +9,7 @@ IMPLEMENTATION [mips]:
 #include "mem_unit.h"
 #include "ram_quota.h"
 #include "mem_region.h"
+#include "minmax.h"
 #include "paging_bits.h"
 #include "panic.h"
 
@@ -52,6 +53,17 @@ Kmem_alloc::Kmem_alloc()
 
   if (alloc_size)
     panic("Kmem_alloc: cannot allocate sufficient kernel memory");
+
+  // KASAN shadow for the KSEG0 range spanned by the kernel memory.
+  Address kmem_start = ~0UL, kmem_end = 0;
+  for (auto const &md: Kip::k()->mem_descs_a())
+    if (md.type() == Mem_desc::Kernel_tmp)
+      {
+        kmem_start = min(kmem_start, md.start());
+        kmem_end = max(kmem_end, md.end() + 1);
+      }
+  init_kasan(Mem_layout::phys_to_pmem(kmem_start),
+             Mem_layout::phys_to_pmem(kmem_end));
 
   // We waste a few bytes for the freemap (not exact start/end).
   unsigned long freemap_size = Alloc::free_map_bytes(0UL, max_addr - 1);

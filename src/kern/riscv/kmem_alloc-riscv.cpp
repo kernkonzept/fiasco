@@ -58,6 +58,7 @@ Kmem_alloc::base_init(bool (*map_pmem)(Address phys, Mword size))
   unsigned long freemap_size = Alloc::free_map_bytes(min_virt, max_virt);
   Address min_addr_kern = min_virt;
 
+  init_kasan(min_virt, max_virt);
   setup_kmem_from_kip_md_tmp(freemap_size, min_addr_kern);
 }
 

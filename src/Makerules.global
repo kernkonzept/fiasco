@@ -57,16 +57,22 @@ NOCOVFLAGS-clang := -fno-profile-instr-generate -fno-coverage-mapping \
 NOCOVFLAGS = $(if $(CONFIG_COV),$(NOCOVFLAGS-$(CC_TYPE)))
 comp_nocov = $(if $(filter $(1),$(NOCOV)),$(NOCOVFLAGS))
 
+# NOKASAN
+NOKASANFLAGS = $(if $(CONFIG_KASAN),-fno-sanitize=kernel-address)
+comp_nokasan = $(if $(filter $(1),$(NOKASAN)),$(NOKASANFLAGS))
+
 # Put it all together.
 c_flgs = $(strip $(CPPFLAGS) $(call comp_c_flgs,$(1)) \
          $(call comp_c_opt_flgs,$(1)) \
          $(call comp_prof_flgs,$(1)) $(call comp_inst_flgs,$(1)) \
          $(call comp_nobuiltin,$(1)) $(call comp_nocov,$(1)) \
+         $(call comp_nokasan,$(1)) \
          $(CFLAGS_$(basename $(notdir $(2)))))
 cc_flgs = $(strip $(CPPFLAGS) $(call comp_cc_flgs,$(1)) \
           $(call comp_cc_opt_flgs,$(1)) \
           $(call comp_prof_flgs,$(1)) $(call comp_inst_flgs,$(1)) \
           $(call comp_nobuiltin,$(1)) $(call comp_nocov,$(1)) \
+          $(call comp_nokasan,$(1)) \
           $(CXXFLAGS_$(basename $(notdir $(2)))))
 as_flgs = $(strip $(CPPFLAGS) $(ASFLAGS))
 

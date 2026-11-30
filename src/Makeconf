@@ -272,6 +272,21 @@ ifneq ($(CONFIG_COV),)
   OPT_CXXFLAGS-gcc   += -O1
 endif
 
+# Kernel address sanitizer: instrument memory accesses with calls to
+# __asan_load*/__asan_store* (outline mode), heap only. Files in NOKASAN are
+# not instrumented.
+ifneq ($(CONFIG_KASAN),)
+  KASAN_FLAGS-gcc   := -fsanitize=kernel-address \
+                       --param asan-instrumentation-with-call-threshold=0 \
+                       --param asan-stack=0 --param asan-globals=0 \
+                       -fno-sanitize-address-use-after-scope
+  KASAN_FLAGS-clang := -fsanitize=kernel-address \
+                       -mllvm -asan-instrumentation-with-call-threshold=0 \
+                       -mllvm -asan-stack=0 -mllvm -asan-globals=0 \
+                       -mllvm -asan-use-after-scope=0
+  SHARED_FLAGS      += $(KASAN_FLAGS-$(CC_TYPE))
+endif
+
 ifneq ($(LD_TYPE),clang)
 -include $(objbase)/.Host-config
 endif

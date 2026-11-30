@@ -1,0 +1,7 @@
+# -*- makefile -*-
+# vi:se ft=make:
+
+# utest framework works with fixed-prio scheduler only
+ifeq ($(CONFIG_SCHED_FIXED_PRIO),y)
+INTERFACES_UTEST-$(CONFIG_KASAN) += test_kasan
+endif

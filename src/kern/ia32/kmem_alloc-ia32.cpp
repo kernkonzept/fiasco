@@ -183,6 +183,8 @@ Kmem_alloc::Kmem_alloc()
   unsigned long freemap_size = Alloc::free_map_bytes(min_addr, max_addr);
   Address min_addr_kern = Mem_layout::phys_to_pmem(min_addr);
 
+  init_kasan(Mem_layout::Physmem, Mem_layout::Physmem + Mem_layout::pmem_size);
+
   setup_kmem_from_kip_md_tmp(freemap_size, min_addr_kern);
 
   if constexpr (ShowDebugMessages)

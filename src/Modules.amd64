@@ -269,6 +269,11 @@ NOOPT		+= $(patsubst %.o, %, $(OBJ_LIBPERFCTR))
 #
 NOCOV		+= $(patsubst %.o, %, $(OBJ_LIBC))  # Because the BOOT subsystem requires LIBC.
 
+# Not instrumented by KASAN: the BOOT subsystem and what it uses (runs before
+# the kernel), and the architecture part of the kernel allocator.
+# (See Modules.generic for the generic part.)
+NOKASAN		+= $(patsubst %.o, %, $(OBJ_BOOT) $(OBJ_DRIVERS)) kmem_alloc-ia32
+
 ifeq ("$(CONFIG_JDB)","y")
 
 ifneq ($(CONFIG_JDB_GZIP),)

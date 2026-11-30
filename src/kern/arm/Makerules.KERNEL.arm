@@ -47,11 +47,15 @@ $(1): $(2)
     $(f),$(patsubst bootstrap-%.o,%.c,$(f)))))
 endif
 
+# The bootstrap code runs before paging is enabled: no coverage or KASAN
+# instrumentation.
 define gen_bootstrap_flags =
 CFLAGS_$(basename $(notdir $(1))) = \
-  -fPIC $(if $(CONFIG_COV),$(COVFLAGS_bootstrap-$(CC_TYPE)))
+  -fPIC $(if $(CONFIG_COV),$(COVFLAGS_bootstrap-$(CC_TYPE))) \
+  $(if $(CONFIG_KASAN),-fno-sanitize=kernel-address)
 CXXFLAGS_$(basename $(notdir $(1))) = \
   -fPIC $(if $(CONFIG_COV),$(COVFLAGS_bootstrap-$(CC_TYPE))) \
+  $(if $(CONFIG_KASAN),-fno-sanitize=kernel-address) \
   $(if $(PRINTF_DURING_BOOT),-include $(srcdir)/lib/libc/include/cstdio)
 endef
 

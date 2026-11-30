@@ -198,6 +198,12 @@ CXXSRC_BOOT		:= boot_libc_glue.cc bootstrap.cc boot_cpu.cc \
 ASSRC_BOOT		:= boot.S boot_idt.S
 NOOPT			+= $(patsubst %.o, %, $(OBJ_BOOT))
 
+# Not instrumented by KASAN: the BOOT subsystem and what it uses (runs before
+# the kernel), and the architecture part of the kernel allocator.
+# (See Modules.generic for the generic part.)
+NOKASAN			+= $(patsubst %.o, %, $(OBJ_BOOT) $(OBJ_DRIVERS)) \
+			   kmem_alloc-ia32
+
 #
 # CHECKSUM subsystem
 #
