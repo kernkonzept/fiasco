@@ -67,4 +67,4 @@ instructions on l4re.org](https://l4re.org/getting_started/make.html#building-th
 
 The core L4Re microkernel is licensed under the MIT license, with 3rd-party
 code being BSD 2-clause and other parts of debugging functionality being
-licensed under other licenes. Please consult the LICENSE.spdx for details.
+licensed under other licenses. Please consult the LICENSE.spdx for details.
