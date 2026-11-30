@@ -130,6 +130,9 @@ IMPLEMENTATION[riscv]:
 #include "kmem_alloc.h"
 #include "logdefs.h"
 
+Kmem_slab_t<Mem_space::Dir_type,
+            sizeof(Mem_space::Dir_type)> Mem_space::_dir_alloc;
+
 PUBLIC explicit inline
 Mem_space::Mem_space(Ram_quota *q) : _quota(q), _dir(nullptr) {}
 
