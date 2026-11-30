@@ -5,6 +5,9 @@ Thread::arm_enter_debugger(Trap_state *ts, Cpu_number log_cpu,
                            unsigned long *ntr, void *stack)
 {
   Mword dummy1, tmp;
+  // Load the handler before binding the register variables, the load may
+  // become a function call (e.g., with KASAN) that clobbers r0/r1.
+  void *handler = reinterpret_cast<void *>(*nested_trap_handler);
   register Mword _ts asm("r0") = reinterpret_cast<Mword>(ts);
   register Cpu_number _lcpu asm("r1") = log_cpu;
 
@@ -32,7 +35,7 @@ Thread::arm_enter_debugger(Trap_state *ts, Cpu_number log_cpu,
       : [origstack] "=&r" (dummy1), [tmp] "=&r" (tmp),
         "=r" (_ts), "=r" (_lcpu)
       : [ntr] "r" (ntr), [stack] "r" (stack),
-        [handler] "r" (*nested_trap_handler),
+        [handler] "r" (handler),
         "2" (_ts), "3" (_lcpu)
       : "memory", "r2", "r3", "r9", "r12", "r14");
 

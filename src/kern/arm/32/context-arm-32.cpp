@@ -29,10 +29,16 @@ Context::prepare_switch_to(void (*fptr)())
 PRIVATE inline void
 Context::arm_switch_gp_regs(Context *t)
 {
+  // Compute all operands before binding the register variables: GCC only
+  // keeps a value in a register variable up to its use as an asm operand if
+  // no other code comes between. Memory accesses may become function calls
+  // (e.g., with KASAN), which clobber r0-r3.
+  Mword new_sp = reinterpret_cast<Mword>(t->_kernel_sp);
+
   register Mword _old_this asm("r1") = reinterpret_cast<Mword>(this);
   register Mword _new_this asm("r0") = reinterpret_cast<Mword>(t);
   register Mword _old_sp asm("r2") = reinterpret_cast<Mword>(&_kernel_sp);
-  register Mword _new_sp asm("r3") = reinterpret_cast<Mword>(t->_kernel_sp);
+  register Mword _new_sp asm("r3") = new_sp;
 
   asm volatile
     (// save context of old thread

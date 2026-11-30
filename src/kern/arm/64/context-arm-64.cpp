@@ -11,8 +11,11 @@ Context::prepare_switch_to(void (*fptr)())
 PRIVATE inline void
 Context::arm_switch_gp_regs(Context *t)
 {
-  register Mword _old_this asm("x1") = reinterpret_cast<Mword>(this);
-  register Mword _new_this asm("x0") = reinterpret_cast<Mword>(t);
+  Mword **old_sp_ptr = &_kernel_sp;
+  Mword *new_sp = t->_kernel_sp;
+
+  register Mword old_this asm("x1") = reinterpret_cast<Mword>(this);
+  register Mword new_this asm("x0") = reinterpret_cast<Mword>(t);
   register unsigned long dummy1 asm ("x9");
   register unsigned long dummy2 asm ("x10");
 
@@ -37,15 +40,15 @@ Context::arm_switch_gp_regs(Context *t)
      "1: \n"
 
      :
-                  "=r" (_old_this),
-                  "=r" (_new_this),
+                  "=r" (old_this),
+                  "=r" (new_this),
      [old_sp]     "=r" (dummy1),
      [new_sp]     "=r" (dummy2)
      :
-     "0" (_old_this),
-     "1" (_new_this),
-     "2" (&_kernel_sp),
-     "3" (t->_kernel_sp)
+     "0" (old_this),
+     "1" (new_this),
+     "2" (old_sp_ptr),
+     "3" (new_sp)
      :  "x2",  "x3",  "x4",  "x5",  "x6",  "x7",  "x8",
        "x11", "x12", "x13", "x14", "x15", "x16", "x17",
        "x18", "x19", "x20", "x21", "x22", "x23", "x24", "x25",
