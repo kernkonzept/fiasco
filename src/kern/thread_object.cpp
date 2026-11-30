@@ -763,9 +763,10 @@ L4_msg_tag
 Thread_object::sys_thread_stats(L4_msg_tag const &/*tag*/, Utcb const * /*utcb*/, Utcb *out)
 {
   // Respect the fact that the consumed time is only updated on context switch
-  if constexpr (Config::Fine_grained_cputime && !TAG_ENABLED(sync_clock))
-    if (home_cpu() == current_cpu() && this == current())
-      update_consumed_time();
+  if constexpr (Config::Fine_grained_cputime)
+    if constexpr (!TAG_ENABLED(sync_clock))
+      if (home_cpu() == current_cpu() && this == current())
+        update_consumed_time();
 
   Clock::Time value = consumed_time();
 
