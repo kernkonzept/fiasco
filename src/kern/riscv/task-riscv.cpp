@@ -99,15 +99,17 @@ Vm::alloc_dir() override
       // Clear the whole guest physical address space.
       for (unsigned i = 0; i < 4; i++)
         (dir + i)->clear(true);
+
+      _free_dir = &free_gdir;
     }
   return dir;
 }
 
-PROTECTED inline
+PRIVATE static
 void
-Vm::free_dir(Mem_space::Dir_type *dir) override
+Vm::free_gdir(Ram_quota *q, Mem_space::Dir_type *dir)
 {
-  _gdir_alloc.q_free(ram_quota(), dir);
+  _gdir_alloc.q_free(q, dir);
 }
 
 PUBLIC

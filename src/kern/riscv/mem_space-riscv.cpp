@@ -38,6 +38,17 @@ public:
 
   static void kernel_space(Mem_space *);
 
+protected:
+  /**
+   * Function that frees the page directory, set by alloc_dir().
+   *
+   * In the destructor of a base class, a call of a virtual function no
+   * longer reaches the override of a derived class, so ~Mem_space() cannot
+   * use a virtual function for this.
+   */
+  using Free_dir = void (Ram_quota *, Dir_type *);
+  Free_dir *_free_dir = nullptr;
+
 private:
   Dir_type *_dir;
   Phys_mem_addr _dir_phys;
@@ -131,21 +142,28 @@ Mem_space::Mem_space(Ram_quota *q, Dir_type *pdir)
   _dir_phys = Kmem::kdir->virt_to_phys(_dir);
 }
 
+/**
+ * Allocate the page directory, and set _free_dir to the matching function to
+ * free it.
+ */
 PROTECTED inline virtual
 Mem_space::Dir_type *
 Mem_space::alloc_dir()
 {
   Dir_type *dir = _dir_alloc.q_new(ram_quota());
   if (dir)
-    dir->clear(true);
+    {
+      dir->clear(true);
+      _free_dir = &free_dir;
+    }
   return dir;
 }
 
-PROTECTED inline virtual
+PRIVATE static
 void
-Mem_space::free_dir(Mem_space::Dir_type *dir)
+Mem_space::free_dir(Ram_quota *q, Mem_space::Dir_type *dir)
 {
-  _dir_alloc.q_free(ram_quota(), dir);
+  _dir_alloc.q_free(q, dir);
 }
 
 PROTECTED inline
@@ -339,7 +357,8 @@ Mem_space::~Mem_space()
       _dir->destroy(Virt_addr(Mem_layout::user_max() + 1),
                     Virt_addr(Pdir::Max_addr), 0, Pdir::super_level(),
                     Kmem_alloc::q_allocator(_quota));
-      free_dir(_dir);
+      if (_free_dir)
+        _free_dir(_quota, _dir);
     }
 }
 
