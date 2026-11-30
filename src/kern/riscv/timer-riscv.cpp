@@ -240,3 +240,18 @@ Timer::update_system_clock(Cpu_number cpu, Unsigned64 time)
   if (cpu == Cpu_number::boot_cpu())
     Kip::k()->set_clock(ts_to_us(time));
 }
+
+// ------------------------------------------------------------------------
+IMPLEMENTATION [riscv && jdb]:
+
+/**
+ * Program the timer of the current CPU to fire in 50 ms (20 Hz while JDB
+ * waits for input).
+ */
+IMPLEMENT_OVERRIDE
+void
+Timer::next_interval()
+{
+  set_timer(Cpu::rdtime() + us_to_ts(50'000));
+  Cpu::enable_timer_interrupt(true);
+}

@@ -460,6 +460,13 @@ Cpu::clear_software_interrupt()
 }
 
 PUBLIC static inline
+void
+Cpu::raise_software_interrupt()
+{
+  csr_set(sip, Cpu::Sip_ssip);
+}
+
+PUBLIC static inline
 Unsigned32
 Cpu::inst_size(Address inst_addr)
 {

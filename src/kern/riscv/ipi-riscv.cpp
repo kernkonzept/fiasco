@@ -82,6 +82,26 @@ Ipi::bcast(Message m, Cpu_number /* from_cpu */)
   send_ipi(hart_mask);
 }
 
+/**
+ * Wake up `to_cpu` from WFI without sending a message.
+ */
+PUBLIC static inline NEEDS["cpu.h", Ipi::send_ipi]
+void
+Ipi::wakeup(Cpu_number to_cpu)
+{
+  send_ipi(Hart_mask(_ipi.cpu(to_cpu)._phys_id));
+}
+
+/**
+ * Return true if messages for `cpu` are pending.
+ */
+PUBLIC static inline
+bool
+Ipi::pending(Cpu_number cpu)
+{
+  return access_once(&_ipi.cpu(cpu)._rq);
+}
+
 PRIVATE static inline NEEDS["sbi.h"]
 void
 Ipi::send_ipi(Mword hart_mask)
