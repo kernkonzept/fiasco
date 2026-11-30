@@ -463,9 +463,11 @@ Mem_space::v_insert([[maybe_unused]] Phys_addr phys,
   auto touched = _dir->add(start, end, attr);
   if (touched) [[likely]]
     {
-      // Usually, at least one region is updated. If not, save us the IPI to
-      // other CPUs.
-      if (!touched.value().is_empty()) [[likely]]
+      // Usually, at least one region is updated. If not, the region already
+      // existed and held the same attributes. Save us the IPI to other CPUs.
+      if (touched.value().is_empty()) [[unlikely]]
+        ret = Insert_warn_exists;
+      else
         mpu_state_mark_dirty();
     }
   else

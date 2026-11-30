@@ -631,6 +631,10 @@ Mpu_regions::extend(Mpu_region *first, Mpu_region_attr attr, Mword start,
         return Mpu_regions_update(Mpu_regions_update::Error_collision);
     }
 
+  // Nothing to do if the region already covers [start, end].
+  if (first->start() <= start && first->end() >= end)
+    return Mpu_regions_update();
+
   // The remainder of the function always works on the first overlapping
   // region. We know that all overlapping regions can be coalesced. So once the
   // current region covers [start,end] we're done.
