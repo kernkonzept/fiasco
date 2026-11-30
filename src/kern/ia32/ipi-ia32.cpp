@@ -78,7 +78,7 @@ PUBLIC static inline NEEDS["apic.h"]
 void
 Ipi::self(Message m)
 {
-  Apic::mp_self_ipi(Unsigned8{m}, _ipi.cpu(current_cpu())._apic_id);
+  Apic::self_ipi(Unsigned8{m});
   stat_sent(current_cpu());
 }
 

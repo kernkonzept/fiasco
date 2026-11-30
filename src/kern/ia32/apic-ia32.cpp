@@ -652,6 +652,28 @@ unsigned
 Apic::tpr()
 { return reg_read(Reg::Tpr); }
 
+/**
+ * Send a fixed, edge-triggered IPI with the given vector to the current CPU.
+ */
+PUBLIC static inline NEEDS[Apic::reg_read, Apic::reg_write]
+void
+Apic::self_ipi(Unsigned8 vector)
+{
+  if (use_x2apic())
+    {
+      asm volatile ("mfence; lfence"); // enforce serializing as in xAPIC mode
+      reg_write(Reg::X2selfipi, vector);
+    }
+  else
+    {
+      while (reg_read(Reg::Icr) & APIC_snd_pending)
+        Proc::pause();
+
+      // Destination shorthand: Self, Level: Assert, Delivery mode: Fixed.
+      reg_write(Reg::Icr, 1U << 18 | 1U << 14 | vector);
+    }
+}
+
 static FIASCO_INIT_CPU_AND_PM
 void
 Apic::init_tpr()
