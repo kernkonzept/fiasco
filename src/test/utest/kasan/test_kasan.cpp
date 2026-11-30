@@ -51,6 +51,9 @@ init_unittest()
   Utest_fw::tap_log->finish();
 }
 
+/**
+ * Test slab allocation and de-allocation.
+ */
 PUBLIC static
 void
 Kasan_test::test_slab()
@@ -87,6 +90,9 @@ Kasan_test::test_slab()
   slab.free(c);
 }
 
+/**
+ * Test Kmem_alloc allocation and freeing.
+ */
 PUBLIC static
 void
 Kasan_test::test_kmem()
@@ -110,6 +116,9 @@ Kasan_test::test_kmem()
            "Read of freed block is reported");
 }
 
+/**
+ * Test slab freeing.
+ */
 PUBLIC static
 void
 Kasan_test::test_slab_free()
@@ -147,6 +156,9 @@ Kasan_test::test_slab_free()
     slab.free(o);
 }
 
+/**
+ * Test Kmem_alloc freeing.
+ */
 PUBLIC static
 void
 Kasan_test::test_kmem_free()
