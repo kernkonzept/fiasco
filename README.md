@@ -56,9 +56,8 @@ the kernel by typing
 $ make
 ```
 
-Use ```-j``` option to make as you see fit. If the
-build completed successfully you can find the kernel binary as *fiasco* in
-the build directory.
+Use `-j` option to make as you see fit. If the build completed successfully you
+can find the kernel binary as *fiasco* in the build directory.
 
 For further information please refer to our [detailed build
 instructions on l4re.org](https://l4re.org/getting_started/make.html#building-the-l4re-microkernel).
