@@ -7,7 +7,7 @@ INTERFACE [mips32 && jdb_logging]:
     {								\
       Mword __do_log__;						\
       asm volatile ("1:  addiu %0, $0, 0        \n\t"           \
-		    ".pushsection \".debug.jdb.log_table\" \n\t"\
+		    ".pushsection \".debug.jdb.log_table\", \"aw?\" \n\t"\
 		    "3: .long 2f	# name	\n\t"		\
 		    "   .long 1b  	# patch	\n\t"		\
 		    "   .long %[xfmt]		\n\t"		\
@@ -29,7 +29,7 @@ INTERFACE [mips64 && jdb_logging]:
     {								\
       Mword __do_log__;						\
       asm volatile ("1:  addiu %0, $0, 0        \n\t"           \
-		    ".pushsection \".debug.jdb.log_table\" \n\t"\
+		    ".pushsection \".debug.jdb.log_table\", \"aw?\" \n\t"\
 		    "3: .quad 2f	# name	\n\t"		\
 		    "   .quad 1b  	# patch	\n\t"		\
 		    "   .quad %[xfmt]		\n\t"		\

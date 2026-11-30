@@ -5,7 +5,7 @@ INTERFACE [ia32 && jdb_logging]:
     {								\
       Unsigned8 __do_log__;					\
       asm volatile ("1:   movb $0,%0			\n\t"	\
-		    ".pushsection \".debug.jdb.log_table\"	\n\t"	\
+		    ".pushsection \".debug.jdb.log_table\", \"aw?\"	\n\t"	\
 		    "3:  .long 2f			\n\t"	\
 		    "    .long 1b + 1			\n\t"	\
 		    "    .long %a[xfmt]			\n\t"	\

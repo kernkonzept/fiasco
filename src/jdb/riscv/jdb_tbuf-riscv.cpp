@@ -9,7 +9,7 @@ INTERFACE [riscv && 32bit && jdb_logging]:
         ".option norvc                         \n" \
         "1:  addi %0, zero, 0                  \n" \
         ".option pop                           \n" \
-        ".pushsection \".debug.jdb.log_table\" \n" \
+        ".pushsection \".debug.jdb.log_table\", \"aw?\" \n" \
         "3: .long 2f  # name                   \n" \
         "   .long 1b  # patch                  \n" \
         "   .long %[xfmt]                      \n" \
@@ -34,7 +34,7 @@ INTERFACE [riscv && 64bit && jdb_logging]:
         ".option norvc                         \n" \
         "1:  addi %0, zero, 0                  \n" \
         ".option pop                           \n" \
-        ".pushsection \".debug.jdb.log_table\" \n" \
+        ".pushsection \".debug.jdb.log_table\", \"aw?\" \n" \
         "3: .quad 2f  # name                   \n" \
         "   .quad 1b  # patch                  \n" \
         "   .quad %[xfmt]                      \n" \

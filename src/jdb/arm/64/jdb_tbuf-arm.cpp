@@ -7,7 +7,7 @@ INTERFACE [arm && jdb_logging]:
     {								\
       Mword __do_log__;						\
       asm volatile ("1:  movz   %0, #0		\n\t"		\
-		    ".pushsection \".debug.jdb.log_table\" \n\t" \
+		    ".pushsection \".debug.jdb.log_table\", \"aw?\" \n\t" \
 		    "3: .8byte 2f		\n\t"		\
 		    "   .8byte 1b		\n\t"		\
 		    "   .8byte %[xfmt]		\n\t"		\
