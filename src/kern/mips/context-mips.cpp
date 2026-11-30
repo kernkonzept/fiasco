@@ -52,14 +52,15 @@ Context::switch_cpu(Context *t)
   Proc::set_ulr(t->_ulr);
 
     {
-      Mword register _old_this asm("$5") =
+      Mword new_ksp = reinterpret_cast<Mword>(t->_kernel_sp);
+
+      Mword register old_this asm("$5") =
         reinterpret_cast<Mword>(this);          // a1
-      Mword register _new_this asm("$4") =
+      Mword register new_this asm("$4") =
         reinterpret_cast<Mword>(t);             // a0
-      Mword register _old_sp asm("$6") =
+      Mword register old_sp asm("$6") =
         reinterpret_cast<Mword>(&_kernel_sp);   // a2
-      Mword register _new_sp asm("$7") =
-        reinterpret_cast<Mword>(t->_kernel_sp); // a3
+      Mword register new_sp asm("$7") = new_ksp; // a3
 
       __asm__ __volatile__ (
           ".set push                                  \n"
@@ -88,10 +89,10 @@ Context::switch_cpu(Context *t)
           "  " ASM_L " $30, (%[rsz] * (%[algn]+5))($29)     \n"
           "  " ASM_ADDIU " $29, $29, (%[rsz] * (%[algn]+6)) \n"
           ".set pop                                   \n"
-          : [old_sp]   "+r" (_old_sp),
-            [new_sp]   "+r" (_new_sp),
-            [old_this] "+r" (_old_this),
-            [new_this] "+r" (_new_this)
+          : [old_sp]   "+r" (old_sp),
+            [new_sp]   "+r" (new_sp),
+            [old_this] "+r" (old_this),
+            [new_this] "+r" (new_this)
           : [rsz]"i"(ASM_WORD_BYTES),
 #ifdef __mips64
             [algn]"i"(0)

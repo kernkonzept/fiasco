@@ -79,13 +79,15 @@ int
 Thread::riscv_enter_debugger(Trap_state *ts, Cpu_number log_cpu,
                            unsigned long *ntr, void *stack)
 {
+  Trap_state::Handler handler = nested_trap_handler;
+
   // Holds first argument and afterwards the return value.
   register Mword _ts asm("a0") = reinterpret_cast<Mword>(ts);
   register Cpu_number _log_cpu asm("a1") = log_cpu;
 
   register unsigned long *_ntr asm("t0") = ntr;
   register void *_stack asm("t1") = stack;
-  register Trap_state::Handler _handler asm("t2") = nested_trap_handler;
+  register Trap_state::Handler _handler asm("t2") = handler;
 
   __asm__ __volatile__(
     // Save original stack pointer

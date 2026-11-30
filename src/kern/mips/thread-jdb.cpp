@@ -113,6 +113,7 @@ Thread::call_nested_trap_handler(Trap_state *ts)
   // ts->set_errorcode(ts->error() | ts->r[Syscall_frame::REG_T0]);
 
   Mword dummy1, tmp, ret;
+  auto handler = nested_trap_handler;
   {
     register Mword _ts asm("$4") = reinterpret_cast<Mword>(ts); // $4 == a0
     register Mword res asm("$2");                               // $2 == v0
@@ -143,7 +144,7 @@ Thread::call_nested_trap_handler(Trap_state *ts)
         : [origstack] "=&r" (dummy1), [tmp] "=&r" (tmp),
           "+r" (_ts), "+r" (_lcpu), "+r" (res)
         : [ntr] "r" (&ntr), [stack] "r" (stack),
-          [handler] "r" (nested_trap_handler),
+          [handler] "r" (handler),
           [rsz] "n" (sizeof(Mword)),
           [frsz] "n" (ASM_NARGSAVE * sizeof(Mword))
         : "memory", "$3", "$6", "$7", "$8", "$9", "$10", "$11",

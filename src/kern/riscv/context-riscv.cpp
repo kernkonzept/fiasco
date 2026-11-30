@@ -99,11 +99,14 @@ PRIVATE inline NEEDS["asm_riscv.h", "cpu.h"]
 void
 Context::switch_gp_regs(Context *t)
 {
+  Mword *new_sp_val = t->_kernel_sp;
+  Mword **old_sp_ptr = &_kernel_sp;
+
   // Arguments for t->switchin_context(this)
   register Context *new_this asm("a0") = t;
   register Context *old_this asm("a1") = this;
-  register Mword *new_sp asm("t0") = t->_kernel_sp;
-  register Mword **old_sp asm("t1") = &_kernel_sp;
+  register Mword *new_sp asm("t0") = new_sp_val;
+  register Mword **old_sp asm("t1") = old_sp_ptr;
 
   __asm__ __volatile__
     (
