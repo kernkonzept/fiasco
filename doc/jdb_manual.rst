@@ -671,6 +671,32 @@ Show CPU state: ``cpustate``
     Show information about a single CPU.
 
 
+Show CPU calls: ``cpucalls``
+----------------------------
+
+Show the state of the cross-CPU function calls of each CPU: whether the CPU
+waits for a call, and the number of asynchronous and queued calls.
+
+**CONFIG:** Only with multi-processor support (``CONFIG_MP``)
+
+
+Show RCU state: ``rcupdate``
+----------------------------
+
+Show the state of the read-copy-update (RCU) subsystem: the current and the
+completed batch, and for each CPU its quiescent state and callback lists.
+
+**CONFIG:** Only with multi-processor support (``CONFIG_MP``)
+
+
+Show idle statistics: ``idle``
+------------------------------
+
+Show for each CPU how often it was idle and how often it entered deep sleep.
+
+**CONFIG:** Only with tickless idle (``CONFIG_TICKLESS_IDLE``)
+
+
 .. raw:: pdf
 
    PageBreak
@@ -1004,9 +1030,13 @@ See the JDB user level function call section in this document. See also
 The following options are only accessible while the trace buffer dump
 mode is active and if the CPU supports performance counters.
 
-**ARCH:** Only x86, amd64
+**ARCH:** Only x86, amd64, arm, aarch64, mips
 
-**TODO** which ARCHs support perf counters?
+**CONFIG:** Only with ``CONFIG_PERF_CNT``
+
+The trace buffer dump shows up to two counters. On arm and aarch64, the
+counters always count kernel and user-mode activities, so ``u``, ``k``, ``e``
+and ``d`` have no effect. On mips, ``e`` and ``d`` have no effect.
 
 ``P``
     Used to activate, deactivate and change performance monitoring while you are
@@ -1055,6 +1085,14 @@ are counters for IPCs, context switches, page faults, and other events.
     Reset kernel event counters.
 
 
+Code Coverage: ``&`` / ``cov``
+------------------------------
+
+Print the collected code coverage information of the kernel.
+
+**CONFIG:** Only with code coverage support (``CONFIG_COV``)
+
+
 .. raw:: pdf
 
    PageBreak
@@ -1066,6 +1104,7 @@ Reboot: ``^`` / ``exit``
 ------------------------
 
 The ``^`` key (European keyboard: ``«Shift»-6``) resets the machine.
+
 
 
 Dump Memory: ``d`` / ``dump``
@@ -1138,6 +1177,7 @@ The view offers several keys to change the view:
 
    PageBreak
 
+
 Disassemble Memory: ``u``
 -------------------------
 
@@ -1160,125 +1200,16 @@ Disassembles virtual memory. Requires the kernel to be configured with
     dword of the thread id beginning from address ``xxxxxxxx``.
 
 
-Physical memory: ``A`` / ``adapter``
-------------------------------------
-
-Display or modify physical memory.
-
-**ARCH:** Only x86, amd64
-
-``Arxxxxxxxx``
-    Read 32 bits from physical address xxxxxxxx and display the result.
-
-``Awxxxxxxxx yyyyyyyy``
-    Write 32 bits contained in ``yyyyyyyy`` to address ``xxxxxxxx``.
-
-
-Machine Specific Registers: ``M``
----------------------------------
-
-Display and modify machine status registers.
-
-**ARCH:** Only x86, amd64
-
-``Mrxxxxxxxx``
-    read 32 bits from the machine specific register ``xxxxxxxx`` and display
-    the result
-
-``Mwxxxxxxxx yyyyyyyy``
-    write 32 bits yyyyyyyy to the machine specific register ``xxxxxxxx``
-
-
-Performance Monitor Events: ``M``
----------------------------------
-
-Display performance monitor cycle and event counters.
-
-**ARCH:** Only arm, aarch64
-
-
-.. raw:: pdf
-
-   PageBreak
-
-I/O Bitmap: ``r`` / ``iomap``
------------------------------
-
-Displays mapped ports, gives information about pages mapped for the I/O
-bitmap, and shows the I/O port counter (used for determining privileged
-tasks).
-
-**ARCH:** Only x86, amd64
-
-``r``
-    display the I/O bitmap for the current task.
-
-``rxxx``
-    display the I/O bitmap for task xxx.
-
-
-Port I/O: ``i``/``o`` / ``in`` / ``out``
-----------------------------------------
-
-**ARCH:** Only x86, amd64
-
-I/O from/to ports of the IO ports address space.
-
-``i{1,2,4}xxxx``
-    Reads (in) from the specified 1-, 2-, or 4-byte port.
-
-``ipxxxxxxxx``
-    Reads (in) from the specified PCI configuration register. It is not
-    required to set bit 32 of xxxxxxxx. PCI configuration registers are always
-    4-byte registers. Their address ``xxxxxxxx`` must always be 4-byte aligned.
-
-``o{1,2,4}xxxx{yy...}``
-    Writes (out) yy... to the specified 1-, 2-, or 4-byte port.
-
-``opxxxxxxxx``
-    Writes (out) ``yyyyyyyy`` to the specified PCI configuration register. It is
-    not required to set bit 32 of ``xxxxxxxx``. PCI configuration registers are
-    always 4-byte registers. Their address ``xxxxxxxx`` must always be 4-byte
-    aligned.
-
-
-.. raw:: pdf
-
-   PageBreak
-
-Dump Backtrace: ``bt`` / ``backtrace``
---------------------------------------
-
-Displays the backtrace of a thread.
-
-**ARCH:** Only x86, amd64
-
-+-----------------+------------------------------------------------------------+
-| Cmd             | Description                                                |
-+=================+============================================================+
-| ``bt``          | Display the user-backtrace of the last thread running      |
-|                 | (currently active thread) before entering JDB. Instruction |
-|                 | pointers are shown from newest at the top down to oldest.  |
-+-----------------+------------------------------------------------------------+
-| ``bttxxx``      | Display the user-backtrace of thread xxx. Also shows the   |
-|                 | kernel backtrace of the selected thread.                   |
-+-----------------+------------------------------------------------------------+
-| ``bttxxxxxxxx`` | Display the user-backtrace specifying the low dword of     |
-|                 | thread id                                                  |
-+-----------------+------------------------------------------------------------+
-| ``btxxxxxxxx``  | Display the backtrace of the current thread interpreting   |
-|                 | address  xxxxxxxx as framepointer.                         |
-+-----------------+------------------------------------------------------------+
-
-
-.. raw:: pdf
-
-   PageBreak
 
 Breakpoint: ``b`` / ``bp``
 --------------------------
 
-Sets/resets four global breakpoints for kernel-mode and user mode.
+Sets/resets global breakpoints for kernel-mode and user mode. The commands
+differ between x86/amd64 and arm/aarch64.
+
+**x86, amd64**
+
+Four breakpoints are available.
 
 ``bl``
     Displays the breakpoints and breakpoint restrictions
@@ -1336,10 +1267,174 @@ Sets/resets four global breakpoints for kernel-mode and user mode.
    ``br{1,2,4}`` restrictions are logically anded. However, setting a
    restriction overwrites a prior restriction of that type.
 
+**arm, aarch64**
+
+The number of breakpoints and watchpoints depends on the CPU.
+
+``bl``
+    Displays the breakpoints and watchpoints.
+
+``bI``
+    Shows information about the hardware debugging capabilities of the CPU.
+
+``bixxxxxxxx``
+    Sets an instruction breakpoint at address ``xxxxxxxx``.
+
+``b{a,r,w}xxxxxxxx``
+    Sets a watchpoint at address ``xxxxxxxx`` for any access (a), read accesses
+    (r) or write accesses (w).
+
+``b–b[bpn]``
+    Disables breakpoint number ``bpn``.
+
+``b–w[wpn]``
+    Disables watchpoint number ``wpn``.
+
 
 .. raw:: pdf
 
    PageBreak
+
+
+Physical memory: ``A`` / ``adapter``
+------------------------------------
+
+Display or modify physical memory.
+
+**ARCH:** Only x86, amd64
+
+``Arxxxxxxxx``
+    Read 32 bits from physical address xxxxxxxx and display the result.
+
+``Awxxxxxxxx yyyyyyyy``
+    Write 32 bits contained in ``yyyyyyyy`` to address ``xxxxxxxx``.
+
+
+
+Machine Specific Registers: ``M`` / ``msr``
+-------------------------------------------
+
+Display and modify machine status registers.
+
+**ARCH:** Only x86, amd64
+
+``Mrxxxxxxxx``
+    read 32 bits from the machine specific register ``xxxxxxxx`` and display
+    the result
+
+``Mwxxxxxxxx yyyyyyyy``
+    write 32 bits yyyyyyyy to the machine specific register ``xxxxxxxx``
+
+
+
+I/O Bitmap: ``r`` / ``iomap``
+-----------------------------
+
+Displays mapped ports, gives information about pages mapped for the I/O
+bitmap, and shows the I/O port counter (used for determining privileged
+tasks).
+
+**ARCH:** Only x86, amd64
+
+``r``
+    display the I/O bitmap for the current task.
+
+``rxxx``
+    display the I/O bitmap for task xxx.
+
+
+
+Port I/O: ``i``/``o`` / ``in`` / ``out``
+----------------------------------------
+
+**ARCH:** Only x86, amd64
+
+I/O from/to ports of the IO ports address space.
+
+``i{1,2,4}xxxx``
+    Reads (in) from the specified 1-, 2-, or 4-byte port.
+
+``ipxxxxxxxx``
+    Reads (in) from the specified PCI configuration register. It is not
+    required to set bit 32 of xxxxxxxx. PCI configuration registers are always
+    4-byte registers. Their address ``xxxxxxxx`` must always be 4-byte aligned.
+
+``o{1,2,4}xxxx{yy...}``
+    Writes (out) yy... to the specified 1-, 2-, or 4-byte port.
+
+``opxxxxxxxx``
+    Writes (out) ``yyyyyyyy`` to the specified PCI configuration register. It is
+    not required to set bit 32 of ``xxxxxxxx``. PCI configuration registers are
+    always 4-byte registers. Their address ``xxxxxxxx`` must always be 4-byte
+    aligned.
+
+
+.. raw:: pdf
+
+   PageBreak
+
+
+Last Branch Recording: ``L`` / ``lbr``
+--------------------------------------
+
+Show the last branch recording (LBR) information of the CPU.
+
+**ARCH:** Only x86, amd64
+
+``L``
+    Show the last branch recording information.
+
+``L+``
+    Enable last branch recording.
+
+``L–``
+    Disable last branch recording.
+
+
+
+Local Descriptor Table: ``Ld``
+------------------------------
+
+Show the local descriptor table (LDT) of a task.
+
+**ARCH:** Only x86, amd64
+
+**CONFIG:** Not with ``CONFIG_NO_LDT``
+
+``Ldxxx``
+    Show the LDT of task xxx.
+
+
+
+Dump Backtrace: ``bt`` / ``backtrace``
+--------------------------------------
+
+Displays the backtrace of a thread.
+
+**ARCH:** Only x86, amd64
+
++-----------------+------------------------------------------------------------+
+| Cmd             | Description                                                |
++=================+============================================================+
+| ``bt``          | Display the user-backtrace of the last thread running      |
+|                 | (currently active thread) before entering JDB. Instruction |
+|                 | pointers are shown from newest at the top down to oldest.  |
++-----------------+------------------------------------------------------------+
+| ``bttxxx``      | Display the user-backtrace of thread xxx. Also shows the   |
+|                 | kernel backtrace of the selected thread.                   |
++-----------------+------------------------------------------------------------+
+| ``bttxxxxxxxx`` | Display the user-backtrace specifying the low dword of     |
+|                 | thread id                                                  |
++-----------------+------------------------------------------------------------+
+| ``btxxxxxxxx``  | Display the backtrace of the current thread interpreting   |
+|                 | address  xxxxxxxx as framepointer.                         |
++-----------------+------------------------------------------------------------+
+
+
+.. raw:: pdf
+
+   PageBreak
+
 
 Single Stepping: ``S`` / ``singlestep``
 ---------------------------------------
@@ -1357,15 +1452,6 @@ debugger after each instruction.
 ``S–``
     disables single stepping mode
 
-
-Halt Thread: ``H`` / ``halt``
------------------------------
-
-Halt a specific thread. This can be useful for instance if a thread
-stays in an endless loop raising page faults or is filling the trace
-buffer.
-
-**ARCH:** Only x86, amd64
 
 
 Special Go: ``j``
@@ -1388,9 +1474,61 @@ Resumes execution after/at the instruction which invoked JDB.
     Single Step (in difference to ``S+``, we do not enter the single step mode)
 
 
+
+Halt Thread: ``H`` / ``halt``
+-----------------------------
+
+Halt a specific thread. This can be useful for instance if a thread
+stays in an endless loop raising page faults or is filling the trace
+buffer.
+
+**ARCH:** Only x86, amd64
+
+
+
+Enter JDB by Escape Key: ``E`` / ``esckey``
+-------------------------------------------
+
+Enable or disable entering JDB by pressing *«Esc»* on the keyboard. This is
+the same as the ``-esc`` command line switch.
+
+**ARCH:** Only x86, amd64
+
+``E+``
+    Enable entering JDB by *«Esc»*.
+
+``E–``
+    Disable entering JDB by *«Esc»*.
+
+
 .. raw:: pdf
 
    PageBreak
+
+
+Performance Monitor Events: ``M`` / ``monperf``
+-----------------------------------------------
+
+Display performance monitor cycle and event counters.
+
+**ARCH:** Only arm, aarch64
+
+**CONFIG:** Only with performance counter support (``CONFIG_PERF_CNT``)
+
+
+
+TLB Entries: ``x`` / ``tlb``
+----------------------------
+
+Dump the entries of the translation lookaside buffer (TLB).
+
+**ARCH:** Only mips
+
+
+.. raw:: pdf
+
+   PageBreak
+
 
 JDB-related User Level Function Calls
 =====================================
@@ -1571,22 +1709,12 @@ will parse these parameters and pass them to the kernel:
 +---------------------+---------------------------------------------------------+
 | ``-noserial``       | Disables output to serial console. If this switch is not|
 |                     | given, kernel messages will output additionally to the  |
-|                     | serial interface. If ``-nokdb`` is enabled, you can use |
-|                     | a terminal program on the host to control Fiasco. If    |
-|                     | you are connected to a remote GDB, messages are copied  |
-|                     | to GDB’s console.                                       |
+|                     | serial interface.                                       |
 +---------------------+---------------------------------------------------------+
 | ``-nohlt``          | Prevents the kernel from using the ``hlt`` instruction  |
 |                     | while being idle.                                       |
 |                     |                                                         |
 |                     | **ARCH:** Only x86, amd64                               |
-+---------------------+---------------------------------------------------------+
-| ``-comspeed=n``     | Will set the rate of the serial interface to n          |
-|                     | bits/second. 115200 baud is the default.                |
-+---------------------+---------------------------------------------------------+
-| ``-comport=n``      | Will use COMn for serial communication. COM1 is the     |
-|                     | default. Possible values for n are 1, 2, 3, and 4. n is |
-|                     | interpreted as an I/O port if n>4.                      |
 +---------------------+---------------------------------------------------------+
 | ``-esc``            | Enable esc hack. On every timer interrupt, ask the      |
 |                     | keyboard if the Escape key was pressed. If so, do enter |
@@ -1605,10 +1733,16 @@ will parse these parameters and pass them to the kernel:
 |                     | maskable interrupt (NMI) which forces Fiasco to step    |
 |                     | into the kernel debugger.                               |
 +---------------------+---------------------------------------------------------+
-| ``-loadcnt``        | Initialize a performance counter for counting all cycles|
-|                     | the CPU is not halted. The counter is accessible from   |
-|                     | userland via ``rdpmc(x)`` where ``x`` is 0 on P6/K7,    |
-|                     | and P4. **TODO** rewrite OBSOLETE                       |
+| ``-loadcnt``        | Initialize a performance counter that counts the cycles |
+|                     | in which the CPU is not halted, in kernel and user mode.|
+|                     | User level reads it with ``rdpmc``. The kernel prints   |
+|                     | the counter number at boot ("Load counter               |
+|                     | initialized"). Requires a CPU with Intel P6, Pentium 4  |
+|                     | or architectural performance monitoring, or an AMD CPU. |
+|                     |                                                         |
+|                     | **ARCH:** Only x86, amd64                               |
+|                     |                                                         |
+|                     | **CONFIG:** Only with ``CONFIG_PERF_CNT``               |
 +---------------------+---------------------------------------------------------+
 | ``-apic``           | Initialize the builtin Local APIC. If the Local APIC is |
 |                     | disabled by the BIOS but available it is re-enabled.    |
@@ -1617,12 +1751,12 @@ will parse these parameters and pass them to the kernel:
 |                     | This is required to provide input on the kernel vlog    |
 |                     | interface.                                              |
 +---------------------+---------------------------------------------------------+
-| ``-serial_esc``     | Enter JDB on serial receive interrupts. This is only    |
-|                     | necessary if kdb was disabled by ``-nokdb``. Includes   |
+| ``-serial_esc``     | Enter JDB on serial receive interrupts. Includes        |
 |                     | ``-serial_input``.                                      |
 +---------------------+---------------------------------------------------------+
-| ``-outbuf=n``       | Set output buffer for ``l4_kd`` display functions to    |
-|                     | n bytes. Default is 8192.                               |
+| ``-out_buf=n``      | Set the size of the JDB console buffer (see ``B``) to n |
+|                     | bytes, rounded up to the page size. Default is two      |
+|                     | pages.                                                  |
 +---------------------+---------------------------------------------------------+
 | ``-tbuf_entries=n`` | Set number of lines to store in the debugging trace     |
 |                     | buffer. Default is 16384.                               |
@@ -1630,6 +1764,32 @@ will parse these parameters and pass them to the kernel:
 | ``-jdb_cmd=cmds``   | Execute JDB commands non-interactive at startup.        |
 |                     | Example: use ``-jdb_cmd=I*IR+P*PR+`` to log all IPCs and|
 |                     | page faults from startup.                               |
++---------------------+---------------------------------------------------------+
+| ``-jdb_never_stop`` | Never enter JDB, not even on exceptions or debug traps. |
+|                     |                                                         |
+|                     | **ARCH:** Only x86, amd64                               |
++---------------------+---------------------------------------------------------+
+| ``-oneshot-timer``  | Use the timer in one-shot mode instead of periodic      |
+|                     | mode. The scheduler granularity becomes 1 µs.           |
+|                     |                                                         |
+|                     | **CONFIG:** Only with ``CONFIG_ONE_SHOT_PARAM``         |
++---------------------+---------------------------------------------------------+
+| ``-irq0``           | Let user level use IRQ 0 (PIT). The kernel panics if it |
+|                     | uses the PIT for scheduling.                            |
+|                     |                                                         |
+|                     | **ARCH:** Only x86, amd64                               |
++---------------------+---------------------------------------------------------+
+| ``-nosfn``          | Initialize the PIC without the special fully nested     |
+|                     | mode.                                                   |
+|                     |                                                         |
+|                     | **ARCH:** Only x86, amd64                               |
++---------------------+---------------------------------------------------------+
+| ``-perf_profile=n`` | Select the CPU performance profile on CPUs with         |
+|                     | hardware P-states (HWP): 0 = low power, 1 = distributed |
+|                     | over all cores, 2 = maximum single core performance.    |
+|                     | The default depends on the kernel configuration.        |
+|                     |                                                         |
+|                     | **ARCH:** Only x86, amd64                               |
 +---------------------+---------------------------------------------------------+
 
 
