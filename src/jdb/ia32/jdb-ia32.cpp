@@ -142,6 +142,7 @@ void Jdb::init()
 
   // if esc_hack, serial_esc or watchdog enabled, set slow timer handler
   Idt::set_vectors_run();
+  wfi_init();
 
   // disable lbr feature per default since it eats cycles on AMD Athlon boxes
   Cpu::boot_cpu()->lbr_enable(false);
@@ -203,6 +204,8 @@ Jdb::save_disable_irqs(Cpu_number cpu)
           apic_tpr.cpu(cpu) = Apic::tpr();
           Apic::tpr(0xff);
         }
+
+      wfi_enter(cpu);
     }
 }
 
@@ -214,6 +217,8 @@ Jdb::restore_irqs(Cpu_number cpu)
   if (!--jdb_irqs_disabled.cpu(cpu))
     {
       Proc::cli();
+
+      wfi_leave(cpu);
 
       if (Io_apic::active() && Apic::is_present())
         Apic::tpr(apic_tpr.cpu(cpu));
@@ -835,3 +840,299 @@ Jdb::send_nmi(Cpu_number cpu)
   Apic::mp_send_ipi(Apic::Ipi_dest_shrt::Noshrt, Apic::apic.cpu(cpu)->apic_id(),
                     Apic::Ipi_delivery_mode::Nmi, 0);
 }
+
+//----------------------------------------------------------------------------
+IMPLEMENTATION [(ia32 || amd64) && !apic_timer]:
+
+PRIVATE static inline
+void
+Jdb::wfi_init()
+{}
+
+PRIVATE static inline
+void
+Jdb::wfi_enter(Cpu_number)
+{}
+
+PRIVATE static inline
+void
+Jdb::wfi_leave(Cpu_number)
+{}
+
+//----------------------------------------------------------------------------
+IMPLEMENTATION [(ia32 || amd64) && apic_timer]:
+
+/*
+ * CPUs in JDB wait with HLT. The boot CPU is woken by the Local APIC timer at
+ * 20 Hz, the other CPUs by a remote request IPI. While halting, the TPR lets
+ * only the vectors of the highest priority class through and a private IDT
+ * routes them to jdb_wakeup_entry. Edge-triggered vectors other than the
+ * wakeup vector are raised again by self IPIs when leaving JDB.
+ * Level-triggered vectors are delivered again by the IO-APIC as long as their
+ * line is asserted.
+ */
+
+#include "gdt.h"
+#include "x86desc.h"
+
+enum : unsigned
+{
+  Jdb_wfi_class_first = 0xf0,
+  Jdb_wfi_wakeup_vector = APIC_IRQ_BASE + 4,
+  Jdb_wfi_tpr = Jdb_wfi_class_first - 1,
+};
+
+static_assert((Jdb_wfi_wakeup_vector & 0xf0) == Jdb_wfi_class_first);
+
+struct Jdb_wfi_state
+{
+  Unsigned32 lvt;
+  Unsigned32 count;
+  Unsigned16 pending;
+  bool active;
+};
+
+extern "C" void jdb_wakeup_entry();
+extern "C" void jdb_wakeup_irq() __attribute__((used));
+
+static Idt_entry jdb_wfi_idt[Idt::_idt_max];
+static Unsigned32 jdb_wfi_interval;
+DEFINE_PER_CPU static Per_cpu<Jdb_wfi_state> jdb_wfi;
+
+/**
+ * Acknowledge an interrupt of the highest priority class and remember its
+ * vector if it is edge-triggered and not the wakeup vector.
+ */
+extern "C" void
+jdb_wakeup_irq()
+{
+  unsigned idx = Jdb_wfi_class_first / 32;
+  unsigned shift = Jdb_wfi_class_first % 32;
+  Unsigned32 isr = Apic::isr(idx) >> shift;
+  if (isr)
+    {
+      unsigned bit = 31 - __builtin_clz(isr);
+      bool level = (Apic::tmr(idx) >> shift) & (1U << bit);
+      Cpu_number cpu = Apic::find_cpu(Apic::get_id());
+      if (!level && Jdb_wfi_class_first + bit != Jdb_wfi_wakeup_vector
+          && cpu != Cpu_number::nil())
+        jdb_wfi.cpu(cpu).pending |= 1U << bit;
+    }
+  Apic::irq_ack();
+}
+
+PRIVATE static
+void
+Jdb::wfi_init()
+{
+  memcpy(jdb_wfi_idt, reinterpret_cast<void const *>(Idt::idt()),
+         sizeof(jdb_wfi_idt));
+  Idt_entry e(reinterpret_cast<Address>(jdb_wakeup_entry), Gdt::gdt_code_kernel,
+              Idt_entry::Intr_gate, Idt_entry::Kernel);
+  for (unsigned v = Jdb_wfi_class_first; v < APIC_SPURIOUS_VECTOR; ++v)
+    jdb_wfi_idt[v] = e;
+}
+
+/**
+ * Let pending interrupts of the highest priority class through the private
+ * IDT and optionally halt until one arrives.
+ */
+PRIVATE static
+void
+Jdb::wfi_window(bool halt)
+{
+  unsigned tpr = Apic::tpr();
+  Apic::tpr(Jdb_wfi_tpr);
+
+  // A vector of the highest priority class is in service.
+  if ((Apic::ppr() & 0xf0) == Jdb_wfi_class_first)
+    {
+      Apic::tpr(tpr);
+      if (halt)
+        Proc::pause();
+      return;
+    }
+
+  Pseudo_descriptor idt;
+  Idt::get(&idt);
+  Pseudo_descriptor wfi_idt(reinterpret_cast<Address>(jdb_wfi_idt),
+                            sizeof(jdb_wfi_idt) - 1);
+  Idt::set(&wfi_idt);
+
+  if (halt)
+    asm volatile ("sti; hlt; cli" : : : "memory");
+  else
+    asm volatile ("sti; nop; cli" : : : "memory");
+
+  Idt::set(&idt);
+  Apic::tpr(tpr);
+}
+
+PRIVATE static
+void
+Jdb::wfi_enter(Cpu_number cpu)
+{
+  Jdb_wfi_state &s = jdb_wfi.cpu(cpu);
+
+  // Do not enable interrupts in NMI, double fault and machine check handlers.
+  unsigned trapno = entry_frame.cpu(cpu)->_trapno;
+  s.active = Config::hlt_works_ok
+             && trapno != 2 && trapno != 8 && trapno != 0x12;
+
+  if (cpu == Cpu_number::boot_cpu())
+    Jdb_core::wait_for_input = s.active ? _wait_for_input : nullptr;
+
+  if (!s.active)
+    return;
+
+  s.pending = 0;
+  s.lvt = Apic::timer_lvt();
+  s.count = Apic::timer_reg_read_initial();
+  Apic::timer_reg_write(0);
+  if (cpu == Cpu_number::boot_cpu())
+    {
+      jdb_wfi_interval = Apic::us_to_apic(50'000);
+      Apic::timer_lvt(Jdb_wfi_wakeup_vector);
+    }
+  else
+    Apic::timer_disable_irq();
+
+  Mem::mp_mb();
+}
+
+PRIVATE static
+void
+Jdb::wfi_leave(Cpu_number cpu)
+{
+  Jdb_wfi_state &s = jdb_wfi.cpu(cpu);
+  if (!s.active)
+    return;
+
+  s.active = false;
+  if (cpu == Cpu_number::boot_cpu())
+    Jdb_core::wait_for_input = nullptr;
+
+  // Take an expired JDB timer interrupt before restoring the IDT entries.
+  Apic::timer_reg_write(0);
+  wfi_window(false);
+
+  Apic::timer_lvt(s.lvt);
+  if (Config::scheduler_one_shot())
+    Apic::timer_reg_write(Apic::Timer_min);
+  else
+    Apic::timer_reg_write(s.count);
+
+  for (unsigned bit = 0; bit < 16; ++bit)
+    if (s.pending & (1U << bit))
+      Apic::self_ipi(Jdb_wfi_class_first + bit);
+}
+
+/**
+ * Sleep until the next JDB timer tick.
+ */
+PRIVATE static
+void
+Jdb::_wait_for_input()
+{
+  Apic::timer_reg_write(jdb_wfi_interval);
+  wfi_window(true);
+}
+
+//----------------------------------------------------------------------------
+IMPLEMENTATION [(ia32 || amd64) && apic_timer && mp]:
+
+#include "ipi.h"
+
+/**
+ * Wake a CPU halting in JDB with a remote request IPI. The IPI does no harm
+ * if it arrives after the CPU left JDB.
+ */
+PRIVATE static
+void
+Jdb::wfi_wakeup(Cpu_number cpu)
+{
+  if (access_once(&jdb_wfi.cpu(cpu).active))
+    Apic::mp_send_ipi(Apic::Ipi_dest_shrt::Noshrt, Apic::apic.cpu(cpu)->apic_id(),
+                      Apic::Ipi_delivery_mode::Fixed, Ipi::Request);
+}
+
+IMPLEMENT_OVERRIDE template<typename T> inline NEEDS["apic.h", "cpu.h"]
+void
+Jdb::set_monitored_address(T *dest, T val)
+{
+  *const_cast<T volatile *>(dest) = val;
+  Mem::mp_mb();
+
+  // The other CPUs may wait in HLT for the update.
+  Apic_id self = Apic::get_id();
+  for (Cpu_number c : Cpu::online_mask())
+    if (Apic::apic.cpu(c)->apic_id() != self)
+      wfi_wakeup(c);
+}
+
+IMPLEMENT_OVERRIDE
+void
+Jdb::other_cpu_halt_in_jdb()
+{
+  // current_cpu() does not work on the JDB stack.
+  Cpu_number cpu = Apic::find_cpu(Apic::get_id());
+  if (!Cpu::cpus.cpu(cpu).has_monitor_mwait() && jdb_wfi.cpu(cpu).active)
+    wfi_window(true);
+  else
+    Proc::pause();
+}
+
+IMPLEMENT_OVERRIDE
+void
+Jdb::wakeup_other_cpus_from_jdb(Cpu_number cpu)
+{
+  wfi_wakeup(cpu);
+}
+
+//----------------------------------------------------------------------------
+IMPLEMENTATION [ia32 && apic_timer]:
+
+asm (".pushsection .text, \"ax\", @progbits \n"
+     ".p2align 4                             \n"
+     ".globl jdb_wakeup_entry                \n"
+     "jdb_wakeup_entry:                      \n"
+     "  push %eax                            \n"
+     "  push %ecx                            \n"
+     "  push %edx                            \n"
+     "  cld                                  \n"
+     "  call jdb_wakeup_irq                  \n"
+     "  pop  %edx                            \n"
+     "  pop  %ecx                            \n"
+     "  pop  %eax                            \n"
+     "  iret                                 \n"
+     ".popsection                            \n");
+
+//----------------------------------------------------------------------------
+IMPLEMENTATION [amd64 && apic_timer]:
+
+asm (".pushsection .text, \"ax\", @progbits \n"
+     ".p2align 4                             \n"
+     ".globl jdb_wakeup_entry                \n"
+     "jdb_wakeup_entry:                      \n"
+     "  push %rax                            \n"
+     "  push %rcx                            \n"
+     "  push %rdx                            \n"
+     "  push %rsi                            \n"
+     "  push %rdi                            \n"
+     "  push %r8                             \n"
+     "  push %r9                             \n"
+     "  push %r10                            \n"
+     "  push %r11                            \n"
+     "  cld                                  \n"
+     "  call jdb_wakeup_irq                  \n"
+     "  pop  %r11                            \n"
+     "  pop  %r10                            \n"
+     "  pop  %r9                             \n"
+     "  pop  %r8                             \n"
+     "  pop  %rdi                            \n"
+     "  pop  %rsi                            \n"
+     "  pop  %rdx                            \n"
+     "  pop  %rcx                            \n"
+     "  pop  %rax                            \n"
+     "  iretq                                \n"
+     ".popsection                            \n");
