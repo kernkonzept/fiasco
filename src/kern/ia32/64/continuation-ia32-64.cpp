@@ -53,18 +53,18 @@ public:
     regs->cs(Gdt::gdt_code_kernel | Gdt::Selector_kernel);
   }
 
-  void set(Return_frame *dst, User_return_frame const *src)
+  void set(Return_frame *, User_return_frame const *src)
   {
     _ip = src->ip();
     _flags = src->flags();
-    dst->sp(src->sp());
+    _sp = src->sp();
   }
 
-  void get(User_return_frame *dst, Return_frame const *src) const
+  void get(User_return_frame *dst, Return_frame const *) const
   {
     dst->ip(_ip);
     dst->flags(_flags);
-    dst->sp(src->sp());
+    dst->sp(_sp);
   }
 
   void clear() { _ip = ~0UL; }
