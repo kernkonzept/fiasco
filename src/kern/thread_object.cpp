@@ -754,30 +754,6 @@ Thread_object::sys_thread_switch(L4_msg_tag const & /*tag*/, Utcb const * /*utcb
   return commit_result(0);
 }
 
-
-
-// -------------------------------------------------------------------
-// Gather statistics information about thread execution
-
-PRIVATE inline NOEXPORT
-Context::Drq::Result
-Thread_object::sys_thread_stats_remote(void *data)
-{
-  // For threads whose home CPU is the invalid CPU, this method is executed in
-  // the context of another thread, don't consume CPU time in that case.
-  if (this == current())
-    update_consumed_time();
-  *static_cast<Clock::Time *>(data) = consumed_time();
-  return Drq::done();
-}
-
-PRIVATE static
-Context::Drq::Result FIASCO_FLATTEN
-Thread_object::handle_sys_thread_stats_remote(Drq *, Context *self, void *data)
-{
-  return nonull_static_cast<Thread_object*>(self)->sys_thread_stats_remote(data);
-}
-
 /*
  * L4-IFACE: kernel-thread.thread-stats_time
  * PROTOCOL: L4_PROTO_THREAD
