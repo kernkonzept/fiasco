@@ -145,14 +145,15 @@ PUBLIC static
 void
 Timer::toggle(Cpu_number cpu, bool enable)
 {
-  if (cpu != current_cpu())
+  // Proc::cpu() also works on the JDB stack, current_cpu() does not.
+  if (cpu != Proc::cpu())
     {
       WARN("Cannot enable/disable timer of remote CPU.\n");
       return;
     }
 
   if (Config::scheduler_one_shot())
-    _enabled.current() = enable;
+    _enabled.cpu(cpu) = enable;
   else /* periodic timer */
     if (enable)
       {
