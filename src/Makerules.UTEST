@@ -22,7 +22,7 @@ utest_subsys: $(UTEST_BINARIES)
 utest_suppl: $(addprefix utest/,$(UTEST_SUPPL))
 
 # Ensure the utest folder exists before the target is build
-$(UTEST_BINARIES): | utest/
+$(UTEST_BINARIES) $(addsuffix .stripped,$(UTEST_BINARIES)): | utest/
 
 # create utest folder
 utest/:
