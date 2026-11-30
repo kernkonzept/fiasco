@@ -64,7 +64,15 @@ static
 void
 Jdb_mapdb::show_space(Space* space)
 {
-  printf("%lx", Kobject_dbg::pointer_to_id(space));
+  Mword id = Kobject_dbg::pointer_to_id(space);
+  printf("%lx", id);
+
+  // The space might already be deleted.
+  if (id == ~0UL)
+    {
+      printf(" {invalid}");
+      return;
+    }
 
   Jdb_kobject_name *ex
     = Jdb_kobject_extension::find_extension<Jdb_kobject_name>(
