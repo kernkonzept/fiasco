@@ -490,6 +490,16 @@ Apic::timer_disable_irq()
 }
 
 PUBLIC static inline
+Unsigned32
+Apic::timer_lvt()
+{ return reg_read(Reg::Lvtt); }
+
+PUBLIC static inline
+void
+Apic::timer_lvt(Unsigned32 val)
+{ reg_write(Reg::Lvtt, val); }
+
+PUBLIC static inline
 int
 Apic::timer_is_irq_enabled()
 {
@@ -651,6 +661,34 @@ PUBLIC static inline NEEDS[Apic::reg_read]
 unsigned
 Apic::tpr()
 { return reg_read(Reg::Tpr); }
+
+PUBLIC static inline NEEDS[Apic::reg_read]
+unsigned
+Apic::ppr()
+{ return reg_read(Reg::Ppr); }
+
+/**
+ * Return the in-service register bits of the vectors 32 * idx to 32 * idx + 31.
+ */
+PUBLIC static inline NEEDS[Apic::reg_read]
+Unsigned32
+Apic::isr(unsigned idx)
+{
+  return reg_read(static_cast<Reg>(static_cast<unsigned>(Reg::Isr)
+                                   + idx * 0x10));
+}
+
+/**
+ * Return the trigger mode register bits of the vectors 32 * idx to
+ * 32 * idx + 31.
+ */
+PUBLIC static inline NEEDS[Apic::reg_read]
+Unsigned32
+Apic::tmr(unsigned idx)
+{
+  return reg_read(static_cast<Reg>(static_cast<unsigned>(Reg::Tmr)
+                                   + idx * 0x10));
+}
 
 /**
  * Send a fixed, edge-triggered IPI with the given vector to the current CPU.
