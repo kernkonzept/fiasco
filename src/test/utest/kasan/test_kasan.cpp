@@ -1,5 +1,3 @@
-/* SPDX-License-Identifier: GPL-2.0-only or License-Ref-kk-custom */
-
 /**
  * Check that KASAN reports invalid accesses to slab objects and Kmem_alloc
  * blocks and invalid frees of them, does not report valid ones, and keeps
