@@ -739,12 +739,6 @@ config BEFORE_IRET_SANITY
 	      * Any other state bit must not be set.
 	  Don't use Fiasco compiled with this option for performance analysis!
 
-config IRQ_SPINNER
-	bool "Display IRQ activity on VGA screen"
-	depends on PF_PC
-	help
-	  Display IRQ activity on VGA screen.
-
 config WATCHDOG
 	bool "Enable Watchdog support" if HAS_WATCHDOG_OPTION
 	default y if HAS_WATCHDOG_OPTION

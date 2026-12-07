@@ -41,14 +41,6 @@ Ipi::init(Cpu_number cpu)
   _ipi.cpu(cpu)._apic_id = Apic::get_id();
 }
 
-
-PUBLIC static inline
-void
-Ipi::ipi_call_debug_arch()
-{
-  //ipi_call_spin(); // debug
-}
-
 PUBLIC static inline NEEDS["apic.h"]
 void
 Ipi::eoi(Message, Cpu_number cpu)
@@ -81,33 +73,3 @@ Ipi::self(Message m)
   Apic::self_ipi(Unsigned8{m});
   stat_sent(current_cpu());
 }
-
-#if defined(CONFIG_IRQ_SPINNER)
-
-// debug
-PRIVATE static
-void Ipi::ipi_call_spin()
-{
-  Cpu_number cpu;
-  Ipi *ipi = nullptr;
-  for (cpu = Cpu_number::first(); cpu < Config::max_num_cpus(); ++cpu)
-    {
-      if (!Per_cpu_data::valid(cpu))
-	continue;
-
-      if (_ipi.cpu(cpu)._apic_id == Apic::get_id())
-	{
-	  ipi = &_ipi.cpu(cpu);
-	  break;
-	}
-    }
-
-  if (!ipi)
-    return;
-
-  *reinterpret_cast<unsigned char*>(Mem_layout::Adap_vram_cga_beg + 22*160
-                                    + cxx::int_value<Cpu_number>(cpu) * 2)
-    = '0' + (ipi->_count++ % 10);
-}
-#endif
-
