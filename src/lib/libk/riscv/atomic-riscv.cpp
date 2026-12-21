@@ -148,7 +148,7 @@ ATOMIC_VARIANTS(ATOMIC_EXCHANGE_OP, 8, d)
 #undef ATOMIC_VARIANTS
 
 
-#define ATOMIC_CAS_OP_(size, suffix, order_name, ol, os, cl)                   \
+#define ATOMIC_CAS_OP_(size, suffix, order_name, ol, os, cl, old_expr)         \
   template<typename T>                                                         \
   requires(sizeof(T) == size && size <= sizeof(Mword)) inline                  \
   bool                                                                         \
@@ -166,15 +166,21 @@ ATOMIC_VARIANTS(ATOMIC_EXCHANGE_OP, 8, d)
       "bnez        %[ret],  0b                \n"                              \
       "1:                                     \n"                              \
       : [prev]"=&r" (prev), [ret]"+&r" (ret), [mem]"+A" (*mem)                 \
-      : [newval]"r" (newval), [oldval]"r" (oldval)                             \
+      : [newval]"r" (newval), [oldval]"r" (old_expr)                           \
       : cl);                                                                   \
                                                                                \
     return ret == 0;                                                           \
   }
 
+#if __riscv_xlen == 64
+#define ATOMIC_CAS_OLD_W static_cast<long>(static_cast<int>(oldval))
+#else
+#define ATOMIC_CAS_OLD_W oldval
+#endif
+
 #define ATOMIC_CAS_OP(order_name, ol, os, cl)                                  \
-  ATOMIC_CAS_OP_(4, w, order_name, ol, os, cl)                                 \
-  ATOMIC_CAS_OP_(8, d, order_name, ol, os, cl)
+  ATOMIC_CAS_OP_(4, w, order_name, ol, os, cl, ATOMIC_CAS_OLD_W)               \
+  ATOMIC_CAS_OP_(8, d, order_name, ol, os, cl, oldval)
 
 ATOMIC_CAS_OP(_relaxed,      ,    ,         )
 ATOMIC_CAS_OP(_acquire, .aq  ,    , "memory")
@@ -182,6 +188,7 @@ ATOMIC_CAS_OP(_release,      , .rl, "memory")
 ATOMIC_CAS_OP(_acq_rel, .aq  , .rl, "memory")
 ATOMIC_CAS_OP(_seq_cst, .aqrl, .rl, "memory")
 #undef ATOMIC_CAS_OP
+#undef ATOMIC_CAS_OLD_W
 #undef ATOMIC_CAS_OP_
 // preprocess on
 
